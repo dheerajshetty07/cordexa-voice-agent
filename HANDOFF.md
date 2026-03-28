@@ -2,6 +2,13 @@
 
 ## 0. Latest Progress Log
 
+### 2026-03-28 15:36:36 -04:00
+- Added a Vercel-safe public demo path without changing the working local Python demo path.
+- Created `api/token.mjs` for Vercel serverless token minting and agent dispatch.
+- Added `vercel.json` rewrites so Vercel can serve the existing `frontend/` files without moving them.
+- Smoke-tested the new Vercel token handler against the active LiveKit project and confirmed the old local `token_server.py` path still works.
+- LiveKit Cloud agent deployment is complete and running; Vercel env setup is the remaining step before the public browser demo is live.
+
 ### 2026-03-28 14:37:40 -04:00
 - Updated the UI accent color to a lighter pastel blue for the logo tile, the `AI Voice Receptionist` heading, and the idle `Start Call` button.
 - Maya's active voice is now `Sulafat`, which is warmer and more natural than the earlier `Vindemiatrix` baseline.

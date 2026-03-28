@@ -8,6 +8,13 @@ A local demo of a browser-based, voice-first AI receptionist for a dental clinic
 
 ## Latest Progress
 
+### 2026-03-28 15:36:36 -04:00
+
+- Added a Vercel-safe public demo path without disturbing the local Python demo flow.
+- The new serverless token endpoint lives at `api/token.mjs` and was smoke-tested successfully against the current LiveKit project.
+- The browser UI still works locally through `token_server.py`, so local iteration and testing remain intact.
+- LiveKit Cloud agent hosting is now live; the remaining public-demo step is Vercel project setup plus environment variables.
+
 ### 2026-03-28 14:37:40 -04:00
 
 - Updated the UI accent color to a lighter pastel blue for the logo tile, `AI Voice Receptionist` heading, and idle `Start Call` button.
@@ -195,6 +202,21 @@ t.start()
 - Rotate any credentials that were ever stored in a shareable scratch file before publishing the repo.
 - Do not commit log files, local virtual environments, or runtime data files such as `appointments.json`.
 - The new `.gitignore` covers the main local-only artifacts for this project.
+
+### Vercel Public Demo Path
+
+The repo now supports two serving modes:
+
+- **Local development**: `token_server.py` serves `frontend/` and issues `/api/token` locally on `http://localhost:8080`
+- **Vercel public demo**: `api/token.mjs` handles `/api/token` as a Vercel Function, while `vercel.json` rewrites `/` and `/style.css` to the static files in `frontend/`
+
+Required Vercel environment variables:
+
+- `LIVEKIT_URL`
+- `LIVEKIT_API_KEY`
+- `LIVEKIT_API_SECRET`
+
+Because the voice worker now runs on LiveKit Cloud, the Vercel frontend/token deployment does **not** need `GOOGLE_API_KEY`.
 
 ---
 

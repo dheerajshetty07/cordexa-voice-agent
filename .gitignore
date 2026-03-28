@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 *.pyo
+node_modules/
 
 .env.local
 .env.txt
