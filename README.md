@@ -8,6 +8,26 @@ A local demo of a browser-based, voice-first AI receptionist for a dental clinic
 
 ## Latest Progress
 
+### 2026-03-28 16:21:47 -04:00
+
+- Declared the current public + local setup as the known-good recovery baseline for this project.
+- Baseline Git commit: `dfa84f342d30c74aad6595ca9ffd2a40b92cbd84`
+- Public demo URL: `https://cordexa-voice-agent.vercel.app/`
+- LiveKit Cloud agent:
+  - agent ID: `CA_8F37HRZjfrdP`
+  - version: `v20260328192506`
+  - region: `us-east`
+  - status at baseline capture: `Running`
+- This is the version future work should compare against if a prompt, UI, deployment, or tool-flow change causes regressions.
+
+### 2026-03-28 15:59:24 -04:00
+
+- The public demo is now live successfully on Vercel at `https://cordexa-voice-agent.vercel.app/`.
+- The voice worker is deployed successfully on LiveKit Cloud and is running in `us-east`.
+- End-to-end public verification passed: the Vercel site loads, the production `/api/token` endpoint returns `200`, and the browser can request a valid LiveKit token for the deployed worker flow.
+- The local demo path remains intact, so future changes can still be tested through `token_server.py` and `agent.py dev`.
+- Added a separate non-technical overview document for dental clinic stakeholders.
+
 ### 2026-03-28 15:36:36 -04:00
 
 - Added a Vercel-safe public demo path without disturbing the local Python demo flow.
@@ -186,15 +206,45 @@ t.start()
 |---|---|---|
 | Local demo runtime | Pass | The current local demo path is working: frontend loads, `/api/token` issues tokens, and the LiveKit worker can join and speak. |
 | GitHub push safety | Pass with guardrails | Safe to push after keeping `.env.local` private and using the new `.gitignore`. `.env.txt` has been sanitized and `.env.example` is the only env template that should be committed. |
-| Production deploy on Vercel | Not ready as-is | The current architecture is not a clean Vercel production target without refactoring the backend shape. |
+| Public demo deployment | Pass | The split deployment is now live: Vercel serves the frontend and `/api/token`, while LiveKit Cloud hosts the voice worker. |
 
-### Why Vercel Is Not A Drop-In Production Target Yet
+### Known-Good Recovery Baseline
 
-- Per [Vercel Functions docs](https://vercel.com/docs/functions), each request is handled as a new function invocation that can scale down to zero. That is a mismatch for the current long-running `agent.py dev` worker process.
-- Per [Vercel Functions API docs](https://vercel.com/docs/functions/functions-api-reference), Vercel expects function files and HTTP handlers, not a persistent stdlib `HTTPServer` process like `token_server.py`.
-- Per [Vercel duration docs](https://vercel.com/docs/functions/configuring-functions/duration), functions also have bounded execution time, which is the opposite of how this persistent LiveKit worker is meant to stay available.
-- Per [LiveKit agent deployment docs](https://docs.livekit.io/deploy/agents/quickstart/), the supported production path is to deploy the agent worker to LiveKit Cloud or another always-on host, then connect your frontend to that environment.
-- `appointments.json` is a local file, which is acceptable for a demo laptop but not durable production storage. Even without changing architecture today, this should be treated as temporary demo-only state.
+Use this section as the fallback reference if future changes break the demo.
+
+- **Baseline Git commit**: `dfa84f342d30c74aad6595ca9ffd2a40b92cbd84`
+- **Public URL**: `https://cordexa-voice-agent.vercel.app/`
+- **Vercel project name**: `cordexa-voice-agent`
+- **Vercel production deployment status**: `READY`
+- **LiveKit Cloud agent ID**: `CA_8F37HRZjfrdP`
+- **LiveKit Cloud version**: `v20260328192506`
+- **LiveKit Cloud region**: `us-east`
+- **LiveKit Cloud status at capture**: `Running`
+- **Current live model**: `gemini-3.1-flash-live-preview`
+- **Current live voice**: `Sulafat`
+
+What was verified in this baseline:
+
+- the local demo loads at `http://localhost:8080`
+- the local `/api/token` endpoint returns a valid token
+- the public site loads at `https://cordexa-voice-agent.vercel.app/`
+- the public `/api/token` endpoint returns `200` with a valid token
+- the LiveKit Cloud worker is deployed and running
+
+How to think about future changes from this baseline:
+
+- **UI-only or Vercel token changes**: compare against the public Vercel deployment and redeploy Vercel if needed
+- **Prompt, tool, or voice changes in `agent.py`**: compare against the LiveKit Cloud worker state and redeploy LiveKit Cloud if needed
+- **Local debugging**: the original local `token_server.py` + `agent.py dev` loop remains the safest sandbox for testing before touching the public demo
+
+### Deployment Shape
+
+- The original single-process local setup was **not** a direct Vercel target because Vercel does not host long-running worker processes like `agent.py dev`.
+- The working public setup is now a **split deployment**:
+  - **Vercel** hosts the browser UI and the serverless `/api/token` endpoint
+  - **LiveKit Cloud** hosts the always-on voice worker
+- This keeps the public demo interactive without breaking the local development loop.
+- `appointments.json` is still local-file demo storage, so it should be treated as temporary demo-only state rather than durable production storage.
 
 ### GitHub Safety Notes
 
@@ -217,6 +267,21 @@ Required Vercel environment variables:
 - `LIVEKIT_API_SECRET`
 
 Because the voice worker now runs on LiveKit Cloud, the Vercel frontend/token deployment does **not** need `GOOGLE_API_KEY`.
+
+### Successful Deployment Notes
+
+How the current public deployment was completed:
+
+- **LiveKit Cloud**
+  - Added the LiveKit project to the CLI using the existing project URL, API key, and API secret
+  - Ran `lk agent create . --secrets-file .env.local --ignore-empty-secrets --silent --yes --region us-east`
+  - LiveKit generated `livekit.toml`, `Dockerfile`, and `.dockerignore`
+  - The agent worker is running in `us-east`
+- **Vercel**
+  - Imported the GitHub repository
+  - Added `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as environment variables
+  - Used `vercel.json` rewrites plus `api/token.mjs` for the public demo route
+  - Verified the deployed site at `https://cordexa-voice-agent.vercel.app/`
 
 ---
 
@@ -255,6 +320,60 @@ py -m uv run agent.py dev
 ### 4. Open the demo
 
 Navigate to **http://localhost:8080**, click **Start Call**, and speak to Maya.
+
+---
+
+## Quick Local Run Commands
+
+If you just want to run the demo locally from the project root, these are the exact commands to use.
+
+### First time setup
+
+```powershell
+cd d:\cordexa-voice-agent
+py -m uv sync
+```
+
+### Start the local frontend + token server
+
+Open a PowerShell window and run:
+
+```powershell
+cd d:\cordexa-voice-agent
+py -m uv run token_server.py
+```
+
+### Start the local Maya worker
+
+Open a second PowerShell window and run:
+
+```powershell
+cd d:\cordexa-voice-agent
+py -m uv run agent.py dev
+```
+
+### Open the local demo
+
+Open this URL in your browser:
+
+```text
+http://localhost:8080
+```
+
+### Test a different voice locally
+
+If you want to test a different voice without changing the public deployment:
+
+1. Change `VOICE_NAME` in `agent.py`
+2. Save the file
+3. Restart the local worker command:
+
+```powershell
+cd d:\cordexa-voice-agent
+py -m uv run agent.py dev
+```
+
+This only affects the local test flow until the worker is redeployed to LiveKit Cloud.
 
 ---
 

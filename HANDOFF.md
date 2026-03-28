@@ -2,6 +2,25 @@
 
 ## 0. Latest Progress Log
 
+### 2026-03-28 16:21:47 -04:00
+- Declared the current state as the known-good recovery baseline for future work.
+- **Baseline Git commit**: `dfa84f342d30c74aad6595ca9ffd2a40b92cbd84`
+- **Public demo URL**: `https://cordexa-voice-agent.vercel.app/`
+- **LiveKit Cloud worker**:
+  - agent ID: `CA_8F37HRZjfrdP`
+  - version: `v20260328192506`
+  - region: `us-east`
+  - status at capture: `Running`
+- This is the exact state future agentic coding work should treat as the fallback point if a later change breaks prompt behavior, voice quality, local flow, Vercel hosting, or LiveKit deployment.
+
+### 2026-03-28 15:59:24 -04:00
+- Public deployment is now working successfully.
+- **Vercel**: `https://cordexa-voice-agent.vercel.app/` is live and serving the browser UI plus the production `/api/token` endpoint.
+- **LiveKit Cloud**: the deployed voice worker is running successfully in `us-east`.
+- Verified the public deployment end to end: site load succeeded, `/api/token` returned `200`, and the deployment path now supports a real browser session against the cloud worker.
+- Local development remains intact. `token_server.py` and the local worker path still work for future debugging and iteration.
+- Added a new non-technical stakeholder document: `CLIENT_DEMO_OVERVIEW.md`.
+
 ### 2026-03-28 15:36:36 -04:00
 - Added a Vercel-safe public demo path without changing the working local Python demo path.
 - Created `api/token.mjs` for Vercel serverless token minting and agent dispatch.
@@ -71,18 +90,44 @@ This project is a high-fidelity prototype of an AI Voice Receptionist named **Ma
 - **Current Status**: Working locally.
 - **Verified Flow**: Frontend load, token issuance, agent dispatch, Maya room join, remote audio subscription, and appointment booking all succeeded in the latest working pass.
 
-### 3.2 GitHub Push Safety
+### 3.2 Public Demo Status
+- **Current Status**: Working publicly.
+- **Public URL**: `https://cordexa-voice-agent.vercel.app/`
+- **Deployment Shape**:
+  - Vercel serves the browser UI and the serverless token endpoint
+  - LiveKit Cloud hosts the running voice worker
+- **Verified Flow**: Public site load and production token generation both succeeded after deployment.
+
+### 3.3 Known-Good Recovery Baseline
+- **Baseline Git commit**: `dfa84f342d30c74aad6595ca9ffd2a40b92cbd84`
+- **LiveKit agent ID**: `CA_8F37HRZjfrdP`
+- **LiveKit version**: `v20260328192506`
+- **LiveKit region**: `us-east`
+- **Live model**: `gemini-3.1-flash-live-preview`
+- **Live voice**: `Sulafat`
+- **Public baseline behavior**:
+  - site loads
+  - public `/api/token` returns `200`
+  - deployed worker is running
+- **Local baseline behavior**:
+  - local frontend loads
+  - local `/api/token` works
+  - local worker path remains available for testing
+
+### 3.4 GitHub Push Safety
 - `.gitignore` now excludes local secrets, logs, the virtual environment, and `appointments.json`.
 - `.env.txt` has been sanitized and should be treated as a reference file only.
 - `.env.example` is now the safe file to commit and share.
 - Any credentials previously stored in shareable scratch files should be rotated before public publication.
 
-### 3.3 Vercel Deployment Constraint
-- **Important**: This exact architecture is not production-ready for Vercel as-is.
-- **Reason**: The project currently depends on a long-running worker process (`agent.py dev` / deployed worker equivalent) and a local JSON file for persistence, while Vercel is request-driven and not intended to host this style of always-on worker directly.
-- **Recommended Production Direction**: Keep the frontend separate from the agent runtime and deploy the LiveKit agent worker to LiveKit Cloud or another always-on host.
+### 3.5 Deployment Note
+- The original single-process local architecture was not a direct Vercel target.
+- The working solution is the split deployment that is now live:
+  - **Vercel** for the UI and token endpoint
+  - **LiveKit Cloud** for the always-on worker
+- This keeps the public demo working without sacrificing the local development flow.
 
-### 3.4 Dependency Warning
+### 3.6 Dependency Warning
 - The working code path now matches the installed dependencies, but future changes should continue to stay aligned with `livekit-agents[google] >= 1.5.1`.
 
 ## 4. Setup Instructions for Next Agent
@@ -102,6 +147,6 @@ This project is a high-fidelity prototype of an AI Voice Receptionist named **Ma
 5.  **Access**: Open `http://localhost:8080` and click "Start Call".
 
 ## 5. Next Implementation Steps
-1.  **Resolve 401 Error**: Test token generation with a known valid LiveKit API CLI tool.
+1.  **Demo Polish**: Improve user-facing error states such as mic-denied, worker-unavailable, or token-generation failures.
 2.  **N8N Integration**: (Optional) Uncomment the webhook logic in `agent.py` to sync appointments to an external CRM.
-3.  **UI Polish**: Enhance the visualizer wave with more vibrant colors.
+3.  **Persistence Upgrade**: Replace `appointments.json` with durable scheduling or CRM storage if the prototype moves forward.
