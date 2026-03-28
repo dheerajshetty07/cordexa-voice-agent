@@ -10,5 +10,6 @@ __pycache__/
 *.log
 *.stdout.log
 *.stderr.log
+lk-auth.*
 
 appointments.json
