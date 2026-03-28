@@ -1,0 +1,12 @@
+[project]
+name = "cordexa-voice-agent"
+version = "0.1.0"
+description = "Dental clinic AI voice receptionist demo — LiveKit Agents + Gemini Live API"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "livekit-agents[google,silero]>=1.5.1",
+    "livekit-plugins-noise-cancellation>=0.2.1",
+    "livekit-api>=1.1.0",
+    "python-dotenv>=1.0.1",
+    "aiohttp>=3.10.0",
+]

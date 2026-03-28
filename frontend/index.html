@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Cordexa Dental Clinic AI Voice Receptionist Demo — Book appointments using natural voice conversation.">
+    <title>Cordexa Dental Voice Demo</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="32" height="32" rx="8" fill="#93c5fd"/>
+                    <path d="M16 6C12.5 6 10 8.5 10 11.5C10 14 11 16 12 18C13 20 14 22 14 25C14 25.5 14.5 26 15 26H17C17.5 26 18 25.5 18 25C18 22 19 20 20 18C21 16 22 14 22 11.5C22 8.5 19.5 6 16 6Z" fill="white" opacity="0.9"/>
+                </svg>
+                <span>Cordexa Dental</span>
+            </div>
+            <span class="badge">Voice Demo</span>
+        </header>
+
+        <!-- Main Card -->
+        <main class="main-card">
+            <h1>AI Voice Receptionist</h1>
+            <p class="subtitle">Click the button below and speak naturally. Maya, our AI receptionist, can help you with clinic info and appointment booking.</p>
+
+            <!-- Voice Visualizer -->
+            <div class="visualizer-container" id="visualizer-container">
+                <canvas id="visualizer" width="400" height="120"></canvas>
+                <div class="status-text" id="status-text">Ready to connect</div>
+            </div>
+
+            <!-- Call Button -->
+            <button class="call-btn" id="call-btn" onclick="toggleCall()">
+                <svg id="call-icon-start" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/>
+                </svg>
+                <svg id="call-icon-stop" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+                <span id="call-btn-text">Start Call</span>
+            </button>
+
+            <!-- Transcript -->
+            <div class="transcript-section" id="transcript-section" style="display:none">
+                <h2>Conversation</h2>
+                <div class="transcript" id="transcript"></div>
+            </div>
+
+            <!-- Booking Confirmation -->
+            <div class="booking-confirmation" id="booking-confirmation" style="display:none">
+                <div class="booking-icon">✓</div>
+                <h3>Appointment Booked!</h3>
+                <div class="booking-details" id="booking-details"></div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Demo only — not a real dental clinic. Powered by LiveKit + Google Gemini.</p>
+        </footer>
+    </div>
+
+    <!-- LiveKit Client SDK from CDN -->
+    <script src="https://unpkg.com/livekit-client@2/dist/livekit-client.umd.js"></script>
+
+    <script>
+        // ─── State ────────────────────────────────────────────────────────────
+        let room = null;
+        let isConnected = false;
+        let audioContext = null;
+        let analyser = null;
+        let animationId = null;
+
+        // ─── DOM elements ─────────────────────────────────────────────────────
+        const callBtn = document.getElementById('call-btn');
+        const callBtnText = document.getElementById('call-btn-text');
+        const callIconStart = document.getElementById('call-icon-start');
+        const callIconStop = document.getElementById('call-icon-stop');
+        const statusText = document.getElementById('status-text');
+        const transcriptSection = document.getElementById('transcript-section');
+        const transcript = document.getElementById('transcript');
+        const canvas = document.getElementById('visualizer');
+        const canvasCtx = canvas.getContext('2d');
+        const bookingConfirmation = document.getElementById('booking-confirmation');
+        const bookingDetails = document.getElementById('booking-details');
+
+        // ─── Resize canvas for DPI ────────────────────────────────────────────
+        function resizeCanvas() {
+            const container = document.getElementById('visualizer-container');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = 120 * dpr;
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = '120px';
+            canvasCtx.scale(dpr, dpr);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ─── Audio Visualizer ─────────────────────────────────────────────────
+        function drawVisualizer() {
+            const width = canvas.width / (window.devicePixelRatio || 1);
+            const height = canvas.height / (window.devicePixelRatio || 1);
+
+            canvasCtx.clearRect(0, 0, width, height);
+
+            if (!analyser || !isConnected) {
+                // Draw idle wave
+                drawIdleWave(width, height);
+                animationId = requestAnimationFrame(drawVisualizer);
+                return;
+            }
+
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyser.getByteTimeDomainData(dataArray);
+
+            // Background
+            canvasCtx.fillStyle = 'rgba(10, 10, 15, 0)';
+            canvasCtx.fillRect(0, 0, width, height);
+
+            // Waveform
+            const gradient = canvasCtx.createLinearGradient(0, 0, width, 0);
+            gradient.addColorStop(0, '#06b6d4');
+            gradient.addColorStop(0.5, '#8b5cf6');
+            gradient.addColorStop(1, '#06b6d4');
+
+            canvasCtx.lineWidth = 2.5;
+            canvasCtx.strokeStyle = gradient;
+            canvasCtx.beginPath();
+
+            const sliceWidth = width / bufferLength;
+            let x = 0;
+
+            for (let i = 0; i < bufferLength; i++) {
+                const v = dataArray[i] / 128.0;
+                const y = (v * height) / 2;
+
+                if (i === 0) {
+                    canvasCtx.moveTo(x, y);
+                } else {
+                    canvasCtx.lineTo(x, y);
+                }
+                x += sliceWidth;
+            }
+
+            canvasCtx.lineTo(width, height / 2);
+            canvasCtx.stroke();
+
+            animationId = requestAnimationFrame(drawVisualizer);
+        }
+
+        function drawIdleWave(width, height) {
+            const time = Date.now() / 1000;
+            const gradient = canvasCtx.createLinearGradient(0, 0, width, 0);
+            gradient.addColorStop(0, 'rgba(6, 182, 212, 0.3)');
+            gradient.addColorStop(0.5, 'rgba(139, 92, 246, 0.3)');
+            gradient.addColorStop(1, 'rgba(6, 182, 212, 0.3)');
+
+            canvasCtx.lineWidth = 2;
+            canvasCtx.strokeStyle = gradient;
+            canvasCtx.beginPath();
+
+            for (let x = 0; x < width; x++) {
+                const y = height / 2 + Math.sin(x * 0.02 + time * 2) * 5 + Math.sin(x * 0.01 + time) * 3;
+                if (x === 0) canvasCtx.moveTo(x, y);
+                else canvasCtx.lineTo(x, y);
+            }
+            canvasCtx.stroke();
+        }
+
+        // Start the idle animation
+        drawVisualizer();
+
+        // ─── Add transcript message ───────────────────────────────────────────
+        function addTranscript(role, text) {
+            if (!text || !text.trim()) return;
+            transcriptSection.style.display = 'block';
+            const msg = document.createElement('div');
+            msg.className = `msg msg-${role}`;
+            msg.innerHTML = `<span class="msg-role">${role === 'agent' ? 'Maya' : 'You'}</span><span class="msg-text">${text}</span>`;
+            transcript.appendChild(msg);
+            transcript.scrollTop = transcript.scrollHeight;
+        }
+
+        // ─── Connect audio analyser ───────────────────────────────────────────
+        function connectAnalyser(track) {
+            try {
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const stream = new MediaStream([track.mediaStreamTrack]);
+                const source = audioContext.createMediaStreamSource(stream);
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+            } catch (e) {
+                console.warn('Could not connect audio analyser:', e);
+            }
+        }
+
+        // ─── Toggle Call ──────────────────────────────────────────────────────
+        async function toggleCall() {
+            if (isConnected) {
+                await disconnect();
+            } else {
+                await connect();
+            }
+        }
+
+        // ─── Connect to LiveKit ───────────────────────────────────────────────
+        async function connect() {
+            try {
+                setStatus('Connecting...');
+                callBtn.disabled = true;
+
+                // 1. Fetch token from our server
+                const res = await fetch('/api/token');
+                if (!res.ok) throw new Error('Failed to get token');
+                const { token, url } = await res.json();
+
+                // 2. Create and connect to LiveKit room
+                room = new LivekitClient.Room({
+                    adaptiveStream: true,
+                    dynacast: true,
+                    audioCaptureDefaults: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                    },
+                });
+
+                // 3. Set up event handlers
+                room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                    if (track.kind === 'audio') {
+                        // Play agent's audio
+                        const el = track.attach();
+                        el.id = 'agent-audio';
+                        document.body.appendChild(el);
+                        // Connect visualizer to agent audio
+                        connectAnalyser(track);
+                    }
+                });
+
+                room.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track) => {
+                    track.detach().forEach(el => el.remove());
+                });
+
+                room.on(LivekitClient.RoomEvent.Disconnected, () => {
+                    handleDisconnect();
+                });
+
+                room.on(LivekitClient.RoomEvent.DataReceived, (payload, participant) => {
+                    try {
+                        const data = JSON.parse(new TextDecoder().decode(payload));
+                        if (data.type === 'booking_confirmation') {
+                            showBookingConfirmation(data);
+                        } else if (data.type === 'transcript') {
+                            addTranscript(data.role, data.text);
+                        }
+                    } catch (e) {
+                        // Not JSON data, ignore
+                    }
+                });
+
+                room.on(LivekitClient.RoomEvent.ParticipantConnected, (participant) => {
+                    setStatus('Maya is here — start speaking!');
+                });
+
+                // 4. Connect
+                await room.connect(url, token);
+
+                // Check if Maya (the agent) is already in the room
+                if (room.remoteParticipants.size > 0) {
+                    setStatus('Maya is here — start speaking!');
+                }
+
+                // 5. Publish microphone
+                await room.localParticipant.setMicrophoneEnabled(true);
+
+                // 6. Update UI
+                isConnected = true;
+                callBtn.disabled = false;
+                callBtn.classList.add('active');
+                callBtnText.textContent = 'End Call';
+                callIconStart.style.display = 'none';
+                callIconStop.style.display = 'inline';
+                
+                if (room.remoteParticipants.size === 0) {
+                    setStatus('Connected — waiting for Maya...');
+                }
+
+            } catch (err) {
+                console.error('Connection error:', err);
+                setStatus('Connection failed — check console');
+                callBtn.disabled = false;
+            }
+        }
+
+        // ─── Disconnect ───────────────────────────────────────────────────────
+        async function disconnect() {
+            if (room) {
+                await room.disconnect();
+            }
+            handleDisconnect();
+        }
+
+        function handleDisconnect() {
+            isConnected = false;
+            room = null;
+            analyser = null;
+
+            // Remove any attached audio elements
+            document.querySelectorAll('#agent-audio').forEach(el => el.remove());
+
+            // Update UI
+            callBtn.classList.remove('active');
+            callBtn.disabled = false;
+            callBtnText.textContent = 'Start Call';
+            callIconStart.style.display = 'inline';
+            callIconStop.style.display = 'none';
+            setStatus('Call ended');
+        }
+
+        // ─── Status ───────────────────────────────────────────────────────────
+        function setStatus(text) {
+            statusText.textContent = text;
+        }
+
+        // ─── Booking Confirmation ─────────────────────────────────────────────
+        function showBookingConfirmation(data) {
+            bookingConfirmation.style.display = 'block';
+            bookingDetails.innerHTML = `
+                <p><strong>Booking ID:</strong> ${data.booking_id || 'N/A'}</p>
+                <p><strong>Patient:</strong> ${data.patient_name || 'N/A'}</p>
+                <p><strong>Time:</strong> ${data.appointment_time || 'N/A'}</p>
+            `;
+        }
+    </script>
+</body>
+</html>

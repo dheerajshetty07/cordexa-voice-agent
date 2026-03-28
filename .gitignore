@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+.env.local
+.env.txt
+.vercel/
+
+*.log
+*.stdout.log
+*.stderr.log
+
+appointments.json
