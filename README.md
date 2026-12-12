@@ -1,57 +1,30 @@
-# Cordexa Dental AI Voice Receptionist
+# Maya: Real-Time Conversational Voice Agent
 
-A local demo of a browser-based, voice-first AI receptionist for a dental clinic — built with **LiveKit Agents v1.5.1**, **Google Gemini 3.1 Flash Live Preview** (native audio), and a single-file Python backend.
+A browser-based AI voice agent you can simply talk to: no typing, no forms, no hold music. Maya listens, understands, and answers out loud in real time, and she can take real actions mid-conversation, such as booking an appointment, through LLM tool calling.
 
-> **Demo only** — no real clinic, no real database, no Twilio, no phone calls.
+Built with **LiveKit Agents v1.5.1**, **Google Gemini 3.1 Flash Live Preview** (native audio), and a production-style split deployment on **Vercel** and **LiveKit Cloud**.
+
+**Live demo:** [cordexa-voice-agent.vercel.app](https://cordexa-voice-agent.vercel.app/) (allow microphone access, click **Start Call**, and speak)
+
+> **Demonstration project.** Maya is showcased as a dental clinic front-desk receptionist, using fictional clinic details and simple demo storage. It is a working prototype of the conversation experience, not a full scheduling platform: there is no real clinic, production database, or telephony behind it.
 
 ---
 
-## Latest Progress
+## At a Glance
 
-### 2026-03-28 16:21:47 -04:00
+| What the user experiences | What is happening under the hood |
+|---|---|
+| Opens a webpage, clicks one button, and starts talking | The browser requests a signed token from a serverless endpoint and joins a real-time LiveKit (WebRTC) room |
+| Maya replies immediately in a natural, warm voice | A native-audio realtime model (Gemini Live) handles speech understanding and voice output directly, instead of chaining separate speech-to-text and text-to-speech services |
+| Maya answers clinic questions and stays in character | A persona prompt defines tone, scope, and booking flow; the voice was iterated from an early baseline to the current `Sulafat`, with a shortlist of candidates documented below |
+| Maya books the appointment and confirms it out loud | The model calls a typed Python tool (`@llm.function_tool`) that saves the booking and returns a result Maya speaks back |
+| It works from a shared link, and can still be tested locally | Split deployment: Vercel hosts the UI and token function, LiveKit Cloud runs the always-on agent worker, and a local dev loop remains for safe iteration |
 
-- Declared the current public + local setup as the known-good recovery baseline for this project.
-- Baseline Git commit: `dfa84f342d30c74aad6595ca9ffd2a40b92cbd84`
-- Public demo URL: `https://cordexa-voice-agent.vercel.app/`
-- LiveKit Cloud agent:
-  - agent ID: `CA_8F37HRZjfrdP`
-  - version: `v20260328192506`
-  - region: `us-east`
-  - status at baseline capture: `Running`
-- This is the version future work should compare against if a prompt, UI, deployment, or tool-flow change causes regressions.
+**Skills demonstrated:** real-time voice AI · LLM tool calling · prompt and persona design · WebRTC session architecture · serverless and cloud-worker deployment · secrets and environment hygiene · error handling and operational documentation
 
-### 2026-03-28 15:59:24 -04:00
+---
 
-- The public demo is now live successfully on Vercel at `https://cordexa-voice-agent.vercel.app/`.
-- The voice worker is deployed successfully on LiveKit Cloud and is running in `us-east`.
-- End-to-end public verification passed: the Vercel site loads, the production `/api/token` endpoint returns `200`, and the browser can request a valid LiveKit token for the deployed worker flow.
-- The local demo path remains intact, so future changes can still be tested through `token_server.py` and `agent.py dev`.
-- Added a separate non-technical overview document for dental clinic stakeholders.
-
-### 2026-03-28 15:36:36 -04:00
-
-- Added a Vercel-safe public demo path without disturbing the local Python demo flow.
-- The new serverless token endpoint lives at `api/token.mjs` and was smoke-tested successfully against the current LiveKit project.
-- The browser UI still works locally through `token_server.py`, so local iteration and testing remain intact.
-- LiveKit Cloud agent hosting is now live; the remaining public-demo step is Vercel project setup plus environment variables.
-
-### 2026-03-28 14:37:40 -04:00
-
-- Updated the UI accent color to a lighter pastel blue for the logo tile, `AI Voice Receptionist` heading, and idle `Start Call` button.
-- Maya's active voice is now `Sulafat`, which is warmer and more natural than the earlier baseline.
-- Added GitHub safety guardrails: a new `.gitignore`, a checked-in `.env.example`, and a sanitized `.env.txt` reference file.
-- Completed a release-readiness audit for GitHub and future Vercel deployment without changing the current app architecture.
-
-### 2026-03-28 14:08:30 -04:00
-
-- Fixed the blocking Maya join issue. The previous "Connected -- waiting for Maya..." hang came from a worker crash in `agent.py`, not from the frontend.
-- The worker now uses the compatible `Agent` + `AgentSession` + `google.realtime.RealtimeModel` path for the installed LiveKit stack.
-- The demo was re-tested successfully end-to-end: token generation, agent dispatch, room join, audio subscription, and appointment booking all worked.
-- Maya now runs on `gemini-3.1-flash-live-preview`.
-- Maya's initial Gemini 3.1 voice baseline was `Vindemiatrix`, chosen as a gentler receptionist option than `Puck`.
-- No demo behavior changes are pending in this pass; the next pass is voice polish only.
-
-### Voice Refinement Candidates
+## Voice Refinement Candidates
 
 Google's Gemini docs say Live native-audio models can use the same prebuilt voice set as Gemini TTS. The current live choice is `Sulafat`. These are the strongest receptionist-friendly options to keep testing:
 
@@ -105,6 +78,7 @@ token_server.py  ◄── GET /api/token ── Browser
 
 | File | Purpose |
 |---|---|
+| `Development workflow` | Claude Sonnet 4.6 as the orchestrating model |
 | `agent.py` | LiveKit Agent worker — runs Maya, handles audio + tools |
 | `token_server.py` | HTTP server: serves the demo UI, generates JWT tokens, dispatches agent |
 | `frontend/index.html` | Browser UI — connects to LiveKit room, shows visualizer & transcript |
@@ -480,4 +454,4 @@ Known gaps to keep in mind:
 
 ---
 
-*Built with LiveKit Agents v1.5.1 · Google Gemini 3.1 Flash Live Preview · March 2026*
+*Built with Claude Sonnet 4.6 · LiveKit Agents v1.5.1 · Google Gemini 3.1 Flash Live Preview · March 2026*
