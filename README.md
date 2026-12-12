@@ -58,20 +58,20 @@ A user opens a browser, clicks **Start Call**, and speaks naturally. The AI rece
 ## Architecture
 
 ```
-Browser (HTML/JS)
-    │  WebSocket (LiveKit Client SDK)
-    ▼
-LiveKit Cloud (wss://your-project.livekit.cloud)
-    │  Audio tracks
-    ▼
-Python Agent (agent.py)  ◄──► Google Gemini Realtime API
-    │
-    └── writes appointments.json
+flowchart TD
+    B["Browser<br/>HTML / JS + LiveKit Client SDK"]
+    T["Token endpoint<br/>api/token.mjs on Vercel<br/>token_server.py locally"]
+    L["LiveKit Cloud<br/>real-time room (WebRTC)"]
+    A["Voice agent worker<br/>agent.py"]
+    G["Google Gemini Live<br/>native-audio model"]
+    D[("appointments.json<br/>demo storage")]
 
-token_server.py  ◄── GET /api/token ── Browser
-    │
-    └── issues LiveKit JWT + dispatches agent
-    └── serves frontend/ static files on :8080
+    B <-->|"1. request token / receive signed JWT"| T
+    T -->|"2. dispatch agent to room"| L
+    B <-->|"3. join room, stream audio"| L
+    L <-->|"4. audio tracks"| A
+    A <-->|"5. realtime speech in / out"| G
+    A -->|"6. book_appointment tool call"| D
 ```
 
 ### Components
