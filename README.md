@@ -59,17 +59,26 @@ A user opens a browser, clicks **Start Call**, and speaks naturally. The AI rece
 
 ```mermaid
 flowchart TD
-    B["Browser<br/>HTML / JS + LiveKit Client SDK"]
-    T["Token endpoint<br/>api/token.mjs on Vercel<br/>token_server.py locally"]
-    L["LiveKit Cloud<br/>real-time room (WebRTC)"]
-    A["Voice agent worker<br/>agent.py"]
+    subgraph Client["User's browser"]
+        B["Web UI<br/>HTML / JS + LiveKit Client SDK<br/>mic in, voice out, visualizer + transcript"]
+    end
+
+    subgraph Vercel["Vercel: hosts the UI and token function"]
+        T["/api/token<br/>serverless function"]
+    end
+
+    subgraph LK["LiveKit Cloud"]
+        R["Real-time room (WebRTC)"]
+        A["Voice agent worker<br/>agent.py in a Docker container<br/>persona prompt + tools"]
+    end
+
     G["Google Gemini Live<br/>native-audio model"]
-    D[("appointments.json<br/>demo storage")]
+    D[("appointments.json<br/>temporary demo storage")]
 
     B <-->|"1. request token / receive signed JWT"| T
-    T -->|"2. dispatch agent to room"| L
-    B <-->|"3. join room, stream audio"| L
-    L <-->|"4. audio tracks"| A
+    T -->|"2. dispatch agent to room"| R
+    B <-->|"3. join room, stream audio"| R
+    R <-->|"4. audio tracks"| A
     A <-->|"5. realtime speech in / out"| G
     A -->|"6. book_appointment tool call"| D
 ```
