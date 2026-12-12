@@ -57,7 +57,6 @@ A user opens a browser, clicks **Start Call**, and speaks naturally. The AI rece
 
 ## Architecture
 
-```
 flowchart TD
     B["Browser<br/>HTML / JS + LiveKit Client SDK"]
     T["Token endpoint<br/>api/token.mjs on Vercel<br/>token_server.py locally"]
@@ -72,7 +71,6 @@ flowchart TD
     L <-->|"4. audio tracks"| A
     A <-->|"5. realtime speech in / out"| G
     A -->|"6. book_appointment tool call"| D
-```
 
 ### Components
 
