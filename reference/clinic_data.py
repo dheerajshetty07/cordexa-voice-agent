@@ -1,6 +1,9 @@
 """
 clinic_data.py — Mock dental clinic data and booking logic.
 
+NOTE: Not used by the live agent (agent.py has its own inline tools). Kept (in reference/) as
+reference data for Phase 3, when booking moves to the n8n orchestrator.
+
 This module provides:
   - CLINIC_INFO: static FAQ data (hours, location, services, insurance)
   - AVAILABLE_SLOTS: pre-generated appointment slots for the next 7 days

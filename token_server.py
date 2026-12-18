@@ -15,17 +15,26 @@ The server runs on http://localhost:8080
 
 import json
 import logging
+import time
 import os
 import random
 import string
 import threading
 import asyncio
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from livekit.api import AccessToken, VideoGrants, LiveKitAPI, CreateAgentDispatchRequest
+from livekit.api import (
+    AccessToken,
+    VideoGrants,
+    LiveKitAPI,
+    CreateAgentDispatchRequest,
+    RoomConfiguration,
+    RoomAgentDispatch,
+)
 
 # ─── Environment ──────────────────────────────────────────────────────────────
 load_dotenv(".env.local")
@@ -36,6 +45,41 @@ LIVEKIT_URL        = os.getenv("LIVEKIT_URL", "").strip()
 
 ROOM_NAME  = "reception-room"
 AGENT_NAME = "dental-receptionist"
+
+# ─── Guardrails (override via .env.local) ─────────────────────────────────────
+ALLOWED_ORIGINS = [
+    o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()
+]
+RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
+TOKEN_TTL_SECONDS = int(os.getenv("TOKEN_TTL_SECONDS", "600"))
+ROOM_EMPTY_TIMEOUT_SECONDS = int(os.getenv("ROOM_EMPTY_TIMEOUT_SECONDS", "15"))
+
+_rate_hits: dict[str, list[float]] = {}
+_rate_lock = threading.Lock()
+
+
+def is_rate_limited(ip: str, now: float | None = None) -> bool:
+    """Sliding one-minute window per client IP."""
+    now = time.time() if now is None else now
+    with _rate_lock:
+        recent = [t for t in _rate_hits.get(ip, []) if t > now - 60]
+        if len(recent) >= RATE_LIMIT_PER_MINUTE:
+            _rate_hits[ip] = recent
+            return True
+        recent.append(now)
+        _rate_hits[ip] = recent
+        return False
+
+
+def is_origin_allowed(origin: str | None, host: str | None) -> bool:
+    """No Origin header (same-origin fetch, curl) is fine; otherwise the origin
+    must match this server or be in ALLOWED_ORIGINS."""
+    if not origin:
+        return True
+    if urlparse(origin).netloc == (host or ""):
+        return True
+    return origin in ALLOWED_ORIGINS
+
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message)s")
@@ -83,7 +127,6 @@ class TokenHandler(BaseHTTPRequestHandler):
     def _ok(self, content_type: str = "text/html"):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
 
@@ -123,6 +166,20 @@ class TokenHandler(BaseHTTPRequestHandler):
             self.send_error(404, "Not Found")
 
     def _handle_token(self):
+        if not is_origin_allowed(self.headers.get("Origin"), self.headers.get("Host")):
+            self.send_error(403, "Origin not allowed")
+            return
+
+        if is_rate_limited(self.client_address[0]):
+            self.send_response(429)
+            self.send_header("Retry-After", "60")
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(
+                json.dumps({"error": "Too many requests. Please wait a minute."}).encode()
+            )
+            return
+
         if not LIVEKIT_API_KEY or not LIVEKIT_API_SECRET or not LIVEKIT_URL:
             logger.error("LiveKit credentials missing from .env.local")
             self.send_error(500, "Server misconfiguration — check .env.local")
@@ -133,33 +190,38 @@ class TokenHandler(BaseHTTPRequestHandler):
         )
 
         try:
-            # Build JWT
+            # Unique room per call: callers never share a room or hear stale agents.
+            room_name = f"{ROOM_NAME}-{identity.split('-', 1)[1]}"
+
+            # Build JWT. The agent dispatch is embedded in the token, so LiveKit
+            # sends Maya the instant the caller joins (no extra API call, and
+            # no duplicate dispatches).
             token = (
                 AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET)
                 .with_identity(identity)
                 .with_name("Caller")
+                .with_ttl(timedelta(seconds=TOKEN_TTL_SECONDS))
                 .with_grants(
                     VideoGrants(
                         room_join=True,
-                        room=ROOM_NAME,
+                        room=room_name,
                         room_create=True,   # lets first joiner create the room
                         can_publish=True,
                         can_subscribe=True,
                     )
                 )
+                .with_room_config(
+                    RoomConfiguration(
+                        empty_timeout=ROOM_EMPTY_TIMEOUT_SECONDS,
+                        max_participants=3,  # caller + Maya (+1 spare)
+                        agents=[RoomAgentDispatch(agent_name=AGENT_NAME)],
+                    )
+                )
             )
             jwt = token.to_jwt()
-            logger.info(f"Token issued for identity: {identity}")
+            logger.info(f"Token issued for identity: {identity} (room {room_name})")
 
-            # Dispatch the agent in a background thread (non-blocking)
-            t = threading.Thread(
-                target=dispatch_agent_sync,
-                args=(ROOM_NAME,),
-                daemon=True,
-            )
-            t.start()
-
-            self._json({"token": jwt, "url": LIVEKIT_URL, "room": ROOM_NAME})
+            self._json({"token": jwt, "url": LIVEKIT_URL, "room": room_name})
 
         except Exception as exc:
             logger.exception("Failed to generate token")

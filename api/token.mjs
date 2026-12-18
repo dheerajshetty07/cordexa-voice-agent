@@ -1,23 +1,35 @@
 import { randomBytes } from 'node:crypto';
-import { AccessToken, AgentDispatchClient } from 'livekit-server-sdk';
+import { AccessToken, RoomAgentDispatch, RoomConfiguration } from 'livekit-server-sdk';
 
-const ROOM_NAME = 'reception-room';
+const ROOM_PREFIX = 'reception';
 const AGENT_NAME = 'dental-receptionist';
+import {
+  ROOM_EMPTY_TIMEOUT_SECONDS,
+  TOKEN_TTL_SECONDS,
+  clientIp,
+  isRateLimited,
+  resolveOrigin,
+} from '../lib/guards.mjs';
 
-function buildHeaders(contentType = 'application/json') {
-  return {
-    'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'GET, OPTIONS',
-    'access-control-allow-headers': 'content-type',
+function buildHeaders(allowedOrigin = '', contentType = 'application/json') {
+  const headers = {
     'cache-control': 'no-store',
     'content-type': contentType,
+    'x-content-type-options': 'nosniff',
   };
+  if (allowedOrigin) {
+    headers['access-control-allow-origin'] = allowedOrigin;
+    headers['access-control-allow-methods'] = 'GET, OPTIONS';
+    headers['access-control-allow-headers'] = 'content-type';
+    headers.vary = 'Origin';
+  }
+  return headers;
 }
 
-function jsonResponse(payload, status = 200) {
+function jsonResponse(payload, status = 200, allowedOrigin = '', extraHeaders = {}) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: buildHeaders(),
+    headers: { ...buildHeaders(allowedOrigin), ...extraHeaders },
   });
 }
 
@@ -31,15 +43,29 @@ function getRequiredEnv(name) {
 
 export default {
   async fetch(request) {
+    const allowedOrigin = resolveOrigin(request);
+    if (allowedOrigin === null) {
+      return jsonResponse({ error: 'Origin not allowed' }, 403);
+    }
+
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: buildHeaders('text/plain; charset=utf-8'),
+        headers: buildHeaders(allowedOrigin, 'text/plain; charset=utf-8'),
       });
     }
 
     if (request.method !== 'GET') {
-      return jsonResponse({ error: 'Method not allowed' }, 405);
+      return jsonResponse({ error: 'Method not allowed' }, 405, allowedOrigin);
+    }
+
+    if (isRateLimited(clientIp(request))) {
+      return jsonResponse(
+        { error: 'Too many requests. Please wait a minute and try again.' },
+        429,
+        allowedOrigin,
+        { 'retry-after': '60' }
+      );
     }
 
     try {
@@ -47,46 +73,44 @@ export default {
       const livekitApiKey = getRequiredEnv('LIVEKIT_API_KEY');
       const livekitApiSecret = getRequiredEnv('LIVEKIT_API_SECRET');
 
-      const identity = `patient-${randomBytes(3).toString('hex')}`;
+      const suffix = randomBytes(4).toString('hex');
+      const identity = `patient-${suffix}`;
+      // Unique room per call: callers never share a room or hear stale agents.
+      const roomName = `${ROOM_PREFIX}-${suffix}`;
 
       const accessToken = new AccessToken(livekitApiKey, livekitApiSecret, {
         identity,
         name: 'Caller',
+        ttl: TOKEN_TTL_SECONDS,
       });
       accessToken.addGrant({
         roomJoin: true,
-        room: ROOM_NAME,
+        room: roomName,
         roomCreate: true,
         canPublish: true,
         canSubscribe: true,
       });
 
-      const dispatchClient = new AgentDispatchClient(
-        livekitUrl,
-        livekitApiKey,
-        livekitApiSecret
-      );
-
-      try {
-        await dispatchClient.createDispatch(ROOM_NAME, AGENT_NAME);
-      } catch (error) {
-        console.warn('Agent dispatch skipped or failed:', error);
-      }
-
-      return jsonResponse({
-        token: await accessToken.toJwt(),
-        url: livekitUrl,
-        room: ROOM_NAME,
+      // Dispatch Maya via the token: LiveKit sends her the instant the caller
+      // joins. emptyTimeout/maxParticipants stop stale or shared rooms.
+      accessToken.roomConfig = new RoomConfiguration({
+        emptyTimeout: ROOM_EMPTY_TIMEOUT_SECONDS,
+        maxParticipants: 3, // caller + Maya (+1 spare for reconnects)
+        agents: [new RoomAgentDispatch({ agentName: AGENT_NAME })],
       });
-    } catch (error) {
-      console.error('Failed to create LiveKit token:', error);
+
       return jsonResponse(
         {
-          error: 'Failed to create token',
-          detail: error instanceof Error ? error.message : 'Unknown error',
+          token: await accessToken.toJwt(),
+          url: livekitUrl,
+          room: roomName,
         },
-        500
+        200,
+        allowedOrigin
       );
+    } catch (error) {
+      console.error('Failed to create LiveKit token:', error);
+      return jsonResponse({ error: 'Failed to create token' }, 500, allowedOrigin);
     }
   },
 };

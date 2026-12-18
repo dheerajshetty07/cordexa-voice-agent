@@ -14,3 +14,10 @@ node_modules/
 lk-auth.*
 
 appointments.json
+
+.Rhistory
+
+logs/
+
+# Retired n8n work (local history only: contains account-specific data)
+archive/n8n/

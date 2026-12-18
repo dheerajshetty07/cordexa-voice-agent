@@ -71,3 +71,16 @@ GEMINI.md
 .github/copilot-instructions.md
 .github/personal-instructions.md
 .github/instructions/
+
+# Non-worker project parts (the Python worker only needs agent.py + deps)
+docs/
+archive/
+reference/
+frontend/
+api/
+lib/
+node_modules/
+package.json
+package-lock.json
+vercel.json
+token_server.py
