@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 900" width="1300" height="900" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .zone { stroke-width: 2.5; rx: 18; }
+      .file { fill: #ffffff; stroke-width: 1.5; rx: 10; }
+      .z { font-size: 18px; font-weight: 800; fill: #0f172a; }
+      .zs { font-size: 13px; fill: #64748b; }
+      .f { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .d { font-size: 13px; fill: #475569; }
+      .lbl { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#a); }
+    </style>
+  </defs>
+  <rect width="1300" height="900" fill="#ffffff"/>
+  <text x="650" y="40" text-anchor="middle" font-size="26" font-weight="800" fill="#0f172a">Cordexa Voice Agent: code map for developers</text>
+  <text x="650" y="64" text-anchor="middle" font-size="14" fill="#64748b">Three programs talk to each other through LiveKit. Everything else is config, tests and docs.</text>
+
+  <!-- ============ BROWSER ============ -->
+  <rect class="zone" x="40" y="90" width="360" height="330" fill="#eff6ff" stroke="#2563eb"/>
+  <text class="z" x="60" y="118">1. Website (browser)</text>
+  <text class="zs" x="60" y="136">frontend/  -  plain HTML + JS, no build step</text>
+  <rect class="file" x="60" y="150" width="320" height="52" stroke="#93c5fd"/>
+  <text class="f" x="72" y="172">app.js</text>
+  <text class="d" x="72" y="190">starts the call, shows transcript + booking card</text>
+  <rect class="file" x="60" y="212" width="320" height="52" stroke="#93c5fd"/>
+  <text class="f" x="72" y="234">index.html</text>
+  <text class="d" x="72" y="252">page layout and buttons</text>
+  <rect class="file" x="60" y="274" width="320" height="52" stroke="#93c5fd"/>
+  <text class="f" x="72" y="296">style.css</text>
+  <text class="d" x="72" y="314">look and feel</text>
+  <rect class="file" x="60" y="336" width="320" height="52" stroke="#93c5fd"/>
+  <text class="f" x="72" y="358">vendor/livekit-client.umd.js</text>
+  <text class="d" x="72" y="376">pinned LiveKit browser library (do not edit)</text>
+  <text class="zs" x="60" y="408">Served by Vercel (live) or token_server.py (local)</text>
+
+  <!-- ============ TOKEN SERVICE ============ -->
+  <rect class="zone" x="500" y="90" width="320" height="330" fill="#fffbeb" stroke="#d97706"/>
+  <text class="z" x="520" y="118">2. Token service</text>
+  <text class="zs" x="520" y="136">same job, two copies (live and local)</text>
+  <rect class="file" x="520" y="150" width="280" height="62" stroke="#fcd34d"/>
+  <text class="f" x="532" y="172">api/token.mjs + lib/guards.mjs</text>
+  <text class="d" x="532" y="190">Vercel function for the live site;</text>
+  <text class="d" x="532" y="205">guards = rate limit, origin check</text>
+  <rect class="file" x="520" y="222" width="280" height="62" stroke="#fcd34d"/>
+  <text class="f" x="532" y="244">token_server.py</text>
+  <text class="d" x="532" y="262">local copy for testing; also serves</text>
+  <text class="d" x="532" y="277">the website on localhost:8080</text>
+  <text class="d" x="520" y="306">Each call returns a short-lived token with:</text>
+  <text class="d" x="520" y="324">- its own private room name</text>
+  <text class="d" x="520" y="342">- an instruction "send Maya to this room"</text>
+  <text class="d" x="520" y="360">- 10-minute expiry, max 3 people</text>
+  <text class="zs" x="520" y="408">Holds the LiveKit secret. The browser never does.</text>
+
+  <!-- ============ WORKER ============ -->
+  <rect class="zone" x="880" y="90" width="380" height="330" fill="#ecfdf5" stroke="#059669"/>
+  <text class="z" x="900" y="118">3. Maya (voice worker)</text>
+  <text class="zs" x="900" y="136">agent.py  -  Python, LiveKit Agents 1.5.1</text>
+  <rect class="file" x="900" y="150" width="340" height="52" stroke="#6ee7b7"/>
+  <text class="f" x="912" y="172">Personality + clinic facts</text>
+  <text class="d" x="912" y="190">INSTRUCTIONS text: hours, services, insurance</text>
+  <rect class="file" x="900" y="212" width="340" height="52" stroke="#6ee7b7"/>
+  <text class="f" x="912" y="234">Tools Maya can call</text>
+  <text class="d" x="912" y="252">check_availability, book_appointment</text>
+  <rect class="file" x="900" y="274" width="340" height="52" stroke="#6ee7b7"/>
+  <text class="f" x="912" y="296">Safety: call limit + model fallback</text>
+  <text class="d" x="912" y="314">10-minute cap, MODEL_NAME / FALLBACK_MODEL</text>
+  <rect class="file" x="900" y="336" width="340" height="52" stroke="#6ee7b7"/>
+  <text class="f" x="912" y="358">Booking event to the page</text>
+  <text class="d" x="912" y="376">sends the "Appointment Booked" card data</text>
+  <text class="zs" x="900" y="408">Runs on LiveKit Cloud (live) or agent.py dev (local)</text>
+
+  <!-- ============ LIVEKIT ============ -->
+  <rect class="zone" x="500" y="470" width="320" height="120" fill="#fff7ed" stroke="#ea580c"/>
+  <text class="z" x="520" y="500">LiveKit Cloud (external)</text>
+  <text class="zs" x="520" y="520">one private room per call</text>
+  <text class="d" x="520" y="545">carries live audio both ways,</text>
+  <text class="d" x="520" y="563">transcripts and the booking card</text>
+
+  <!-- ============ GEMINI + DATA ============ -->
+  <rect class="zone" x="880" y="500" width="180" height="90" fill="#f5f3ff" stroke="#7c3aed"/>
+  <text class="z" x="896" y="530" style="font-size:16px">Gemini Live</text>
+  <text class="zs" x="896" y="550">Google, external</text>
+  <text class="zs" x="896" y="568">understands + speaks</text>
+  <rect class="zone" x="1080" y="500" width="180" height="90" fill="#f1f5f9" stroke="#64748b"/>
+  <text class="z" x="1096" y="530" style="font-size:16px">appointments.json</text>
+  <text class="zs" x="1096" y="550">demo storage only</text>
+  <text class="zs" x="1096" y="568">lost on cloud restart</text>
+
+  <!-- ============ ARROWS ============ -->
+  <!-- browser -> token -->
+  <path class="arrow" d="M400 180 H500"/>
+  <text class="lbl" x="450" y="164" text-anchor="middle">A  GET</text>
+  <text class="lbl" x="450" y="196" text-anchor="middle">/api/token</text>
+  <path class="arrow" d="M500 250 H400"/>
+  <text class="d" x="450" y="270" text-anchor="middle">token</text>
+  <!-- browser -> livekit -->
+  <path class="arrow" d="M220 420 V530 H500" marker-start="url(#a)"/>
+  <text class="lbl" x="236" y="470">B  join room with token</text>
+  <text class="d" x="236" y="488">audio, transcript, booking card</text>
+  <text class="d" x="236" y="506">(via livekit-client)</text>
+  <!-- livekit <-> worker -->
+  <path class="arrow" d="M820 500 H850 V380 H880" marker-start="url(#a)"/>
+  <text class="lbl" x="838" y="455" text-anchor="end">C  Maya is</text>
+  <text class="lbl" x="838" y="472" text-anchor="end">sent in</text>
+  <!-- worker -> gemini -->
+  <path class="arrow" d="M970 420 V500" marker-start="url(#a)"/>
+  <text class="d" x="980" y="462">speech in/out</text>
+  <!-- worker -> data -->
+  <path class="arrow" d="M1170 420 V500"/>
+  <text class="d" x="1180" y="462">saves booking</text>
+
+  <!-- ============ SUPPORTING ============ -->
+  <text class="z" x="40" y="640">Supporting files (not part of the live call)</text>
+
+  <rect class="zone" x="40" y="660" width="280" height="190" fill="#f8fafc" stroke="#94a3b8"/>
+  <text class="f" x="56" y="688">Deploy the worker</text>
+  <text class="d" x="56" y="712">Dockerfile  (Python 3.12 image)</text>
+  <text class="d" x="56" y="732">livekit.toml  (cloud agent ID)</text>
+  <text class="d" x="56" y="752">pyproject.toml + uv.lock</text>
+  <text class="d" x="56" y="772">(Python dependencies)</text>
+  <text class="d" x="56" y="800">Goes to: LiveKit Cloud</text>
+  <text class="d" x="56" y="820">.dockerignore keeps site files out</text>
+
+  <rect class="zone" x="350" y="660" width="280" height="190" fill="#f8fafc" stroke="#94a3b8"/>
+  <text class="f" x="366" y="688">Deploy the website</text>
+  <text class="d" x="366" y="712">vercel.json  (URL rewrites)</text>
+  <text class="d" x="366" y="732">package.json + package-lock.json</text>
+  <text class="d" x="366" y="752">(Node dependency)</text>
+  <text class="d" x="366" y="780">Goes to: Vercel</text>
+  <text class="d" x="366" y="800">Needs: LIVEKIT_URL, _API_KEY,</text>
+  <text class="d" x="366" y="820">_API_SECRET as Vercel env vars</text>
+
+  <rect class="zone" x="660" y="660" width="280" height="190" fill="#f8fafc" stroke="#94a3b8"/>
+  <text class="f" x="676" y="688">Config and tests</text>
+  <text class="d" x="676" y="712">.env.local  (secrets, never commit)</text>
+  <text class="d" x="676" y="732">.env.example  (template + settings)</text>
+  <text class="d" x="676" y="760">tests/  run with:</text>
+  <text class="d" x="676" y="780">npm test</text>
+  <text class="d" x="676" y="800">python -m unittest discover -s tests</text>
+  <text class="d" x="676" y="824">logs/  old run output (ignored)</text>
+
+  <rect class="zone" x="970" y="660" width="290" height="190" fill="#f8fafc" stroke="#94a3b8"/>
+  <text class="f" x="986" y="688">Docs and history</text>
+  <text class="d" x="986" y="712">docs/  guides, changelog, roadmap</text>
+  <text class="d" x="986" y="732">(start at docs/README.md)</text>
+  <text class="d" x="986" y="760">reference/clinic_data.py</text>
+  <text class="d" x="986" y="778">sample data, not used by Maya</text>
+  <text class="d" x="986" y="802">archive/n8n/  retired workflow</text>
+  <text class="d" x="986" y="822">(kept for history only)</text>
+
+  <text x="1260" y="885" text-anchor="end" font-size="11" fill="#94a3b8">Dec 2026</text>
+</svg>

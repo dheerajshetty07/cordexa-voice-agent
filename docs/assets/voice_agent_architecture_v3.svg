@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 800" width="1240" height="800" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .box { stroke-width: 2; rx: 14; }
+      .t { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .s { font-size: 14px; fill: #475569; }
+      .lbl { font-size: 15px; fill: #0f172a; font-weight: 600; }
+      .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#a); }
+      .num { font-size: 15px; font-weight: 800; fill: #fff; }
+    </style>
+  </defs>
+  <rect width="1240" height="800" fill="#ffffff"/>
+  <text x="620" y="40" text-anchor="middle" font-size="26" font-weight="800" fill="#0f172a">How Maya works: one phone-style call, step by step</text>
+
+  <!-- zone labels -->
+  <text x="60" y="95" font-size="13" font-weight="700" fill="#94a3b8" letter-spacing="2">THE CALLER</text>
+  <text x="480" y="95" font-size="13" font-weight="700" fill="#94a3b8" letter-spacing="2">TOKEN SERVICE</text>
+  <text x="900" y="95" font-size="13" font-weight="700" fill="#94a3b8" letter-spacing="2">LIVEKIT + MAYA</text>
+
+  <!-- Caller -->
+  <rect class="box" x="60" y="110" width="280" height="70" fill="#f8fafc" stroke="#64748b"/>
+  <text class="t" x="200" y="140" text-anchor="middle">Patient / Caller</text>
+  <text class="s" x="200" y="163" text-anchor="middle">speaks and listens</text>
+  <path class="arrow" d="M200 180 V235"/>
+
+  <!-- Website -->
+  <rect class="box" x="60" y="240" width="280" height="100" fill="#eff6ff" stroke="#2563eb"/>
+  <text class="t" x="200" y="272" text-anchor="middle">Website in the browser</text>
+  <text class="s" x="200" y="296" text-anchor="middle">frontend/ (index.html + app.js)</text>
+  <text class="s" x="200" y="318" text-anchor="middle">shows status, transcript, booking card</text>
+
+  <!-- Token service -->
+  <rect class="box" x="480" y="200" width="300" height="180" fill="#fffbeb" stroke="#d97706"/>
+  <text class="t" x="630" y="232" text-anchor="middle">Token service</text>
+  <text class="s" x="630" y="258" text-anchor="middle">Local test: token_server.py</text>
+  <text class="s" x="630" y="280" text-anchor="middle">Live site: Vercel api/token.mjs</text>
+  <line x1="510" y1="298" x2="750" y2="298" stroke="#fcd34d" stroke-width="2"/>
+  <text class="s" x="630" y="322" text-anchor="middle">Safety checks: rate limit,</text>
+  <text class="s" x="630" y="342" text-anchor="middle">same-site only, 10-minute token</text>
+
+  <!-- Step 1 and 2 arrows -->
+  <path class="arrow" d="M340 275 H480"/>
+  <text class="lbl" x="410" y="262" text-anchor="middle">1  asks for a token</text>
+  <path class="arrow" d="M480 330 H340"/>
+  <text class="lbl" x="410" y="352" text-anchor="middle">2  gets token</text>
+  <text class="s" x="410" y="370" text-anchor="middle">"Maya please join"</text>
+
+  <!-- LiveKit room -->
+  <rect class="box" x="480" y="470" width="300" height="110" fill="#fff7ed" stroke="#ea580c"/>
+  <text class="t" x="630" y="505" text-anchor="middle">LiveKit Cloud room</text>
+  <text class="s" x="630" y="530" text-anchor="middle">a private room for every call</text>
+  <text class="s" x="630" y="552" text-anchor="middle">carries audio, transcript, booking card</text>
+
+  <!-- Step 3: browser to room -->
+  <path class="arrow" d="M200 340 V525 H480"/>
+  <text class="lbl" x="215" y="440">3  joins the room</text>
+  <text class="s" x="215" y="460">with the token + microphone</text>
+  <text class="s" x="215" y="480">(live audio both ways)</text>
+
+  <!-- Maya worker -->
+  <rect class="box" x="900" y="470" width="280" height="110" fill="#ecfdf5" stroke="#059669"/>
+  <text class="t" x="1040" y="505" text-anchor="middle">Maya (voice worker)</text>
+  <text class="s" x="1040" y="530" text-anchor="middle">agent.py on LiveKit Cloud</text>
+  <text class="s" x="1040" y="552" text-anchor="middle">10-minute call limit</text>
+
+  <!-- Step 4 -->
+  <path class="arrow" d="M780 525 H900" marker-start="url(#a)"/>
+  <text class="lbl" x="840" y="515" text-anchor="middle">4  Maya joins</text>
+  <text class="s" x="840" y="552" text-anchor="middle">audio flows</text>
+  <text class="s" x="840" y="569" text-anchor="middle">both ways</text>
+
+  <!-- Gemini -->
+  <rect class="box" x="900" y="660" width="280" height="90" fill="#f5f3ff" stroke="#7c3aed"/>
+  <text class="t" x="1040" y="696" text-anchor="middle">Google Gemini Live</text>
+  <text class="s" x="1040" y="720" text-anchor="middle">understands and speaks</text>
+  <path class="arrow" d="M1040 580 V660" marker-start="url(#a)"/>
+  <text class="lbl" x="1055" y="625">5  thinks + talks</text>
+
+  <!-- Storage -->
+  <rect class="box" x="480" y="660" width="300" height="90" fill="#f1f5f9" stroke="#2563eb"/>
+  <text class="t" x="630" y="696" text-anchor="middle">Booking storage</text>
+  <text class="s" x="630" y="720" text-anchor="middle">appointments.json (demo only)</text>
+  <path class="arrow" d="M960 580 L780 680"/>
+  <text class="lbl" x="800" y="640" text-anchor="end">6  saves booking</text>
+
+  <!-- step 6b -->
+  <rect x="60" y="640" width="360" height="110" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text class="lbl" x="80" y="668">Coming back to the screen</text>
+  <text class="s" x="80" y="692">Maya's words and the "Appointment</text>
+  <text class="s" x="80" y="712">Booked" card travel back through the</text>
+  <text class="s" x="80" y="732">same room to the website.</text>
+
+  <!-- step number badges -->
+  <g>
+    <circle cx="372" cy="250" r="0"/>
+  </g>
+  <text x="1210" y="790" text-anchor="end" font-size="11" fill="#94a3b8">v3 - Dec 2026</text>
+</svg>
