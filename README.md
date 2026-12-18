@@ -1,57 +1,30 @@
-# Cordexa Dental AI Voice Receptionist
+# Maya: Real-Time Conversational Voice Agent
 
-A local demo of a browser-based, voice-first AI receptionist for a dental clinic — built with **LiveKit Agents v1.5.1**, **Google Gemini 3.1 Flash Live Preview** (native audio), and a single-file Python backend.
+A browser-based AI voice agent you can simply talk to: no typing, no forms, no hold music. Maya listens, understands, and answers out loud in real time, and she can take real actions mid-conversation, such as booking an appointment, through LLM tool calling.
 
-> **Demo only** — no real clinic, no real database, no Twilio, no phone calls.
+Built with **LiveKit Agents v1.5.1**, **Google Gemini 3.1 Flash Live Preview** (native audio), and a production-style split deployment on **Vercel** and **LiveKit Cloud**.
+
+**Live demo:** [cordexa-voice-agent.vercel.app](https://cordexa-voice-agent.vercel.app/) (allow microphone access, click **Start Call**, and speak)
+
+> **Demonstration project.** Maya is showcased as a dental clinic front-desk receptionist, using fictional clinic details and simple demo storage. It is a working prototype of the conversation experience, not a full scheduling platform: there is no real clinic, production database, or telephony behind it.
 
 ---
 
-## Latest Progress
+## At a Glance
 
-### 2026-03-28 16:21:47 -04:00
+| What the user experiences | What is happening under the hood |
+|---|---|
+| Opens a webpage, clicks one button, and starts talking | The browser requests a short-lived signed token from a serverless endpoint and joins its own private real-time LiveKit (WebRTC) room |
+| Maya replies immediately in a natural, warm voice | A native-audio realtime model (Gemini Live) handles speech understanding and voice output directly, instead of chaining separate speech-to-text and text-to-speech services |
+| Maya answers clinic questions and stays in character | A persona prompt defines tone, scope, and booking flow; the voice was iterated from an early baseline to the current `Sulafat`, with a shortlist of candidates documented below |
+| Maya books the appointment and confirms it out loud | The model calls a typed Python tool (`@llm.function_tool`) that saves the booking and returns a result Maya speaks back; the page also shows a live transcript and an "Appointment Booked" card |
+| It works from a shared link, and can still be tested locally | Split deployment: Vercel hosts the UI and token function, LiveKit Cloud runs the always-on agent worker, and a local dev loop remains for safe iteration |
 
-- Declared the current public + local setup as the known-good recovery baseline for this project.
-- Baseline Git commit: `dfa84f342d30c74aad6595ca9ffd2a40b92cbd84`
-- Public demo URL: `https://cordexa-voice-agent.vercel.app/`
-- LiveKit Cloud agent:
-  - agent ID: `CA_8F37HRZjfrdP`
-  - version: `v20260328192506`
-  - region: `us-east`
-  - status at baseline capture: `Running`
-- This is the version future work should compare against if a prompt, UI, deployment, or tool-flow change causes regressions.
+**Skills demonstrated:** real-time voice AI · LLM tool calling · prompt and persona design · WebRTC session architecture · serverless and cloud-worker deployment · secrets and environment hygiene · rate limiting and cost guardrails · error handling and operational documentation
 
-### 2026-03-28 15:59:24 -04:00
+---
 
-- The public demo is now live successfully on Vercel at `https://cordexa-voice-agent.vercel.app/`.
-- The voice worker is deployed successfully on LiveKit Cloud and is running in `us-east`.
-- End-to-end public verification passed: the Vercel site loads, the production `/api/token` endpoint returns `200`, and the browser can request a valid LiveKit token for the deployed worker flow.
-- The local demo path remains intact, so future changes can still be tested through `token_server.py` and `agent.py dev`.
-- Added a separate non-technical overview document for dental clinic stakeholders.
-
-### 2026-03-28 15:36:36 -04:00
-
-- Added a Vercel-safe public demo path without disturbing the local Python demo flow.
-- The new serverless token endpoint lives at `api/token.mjs` and was smoke-tested successfully against the current LiveKit project.
-- The browser UI still works locally through `token_server.py`, so local iteration and testing remain intact.
-- LiveKit Cloud agent hosting is now live; the remaining public-demo step is Vercel project setup plus environment variables.
-
-### 2026-03-28 14:37:40 -04:00
-
-- Updated the UI accent color to a lighter pastel blue for the logo tile, `AI Voice Receptionist` heading, and idle `Start Call` button.
-- Maya's active voice is now `Sulafat`, which is warmer and more natural than the earlier baseline.
-- Added GitHub safety guardrails: a new `.gitignore`, a checked-in `.env.example`, and a sanitized `.env.txt` reference file.
-- Completed a release-readiness audit for GitHub and future Vercel deployment without changing the current app architecture.
-
-### 2026-03-28 14:08:30 -04:00
-
-- Fixed the blocking Maya join issue. The previous "Connected -- waiting for Maya..." hang came from a worker crash in `agent.py`, not from the frontend.
-- The worker now uses the compatible `Agent` + `AgentSession` + `google.realtime.RealtimeModel` path for the installed LiveKit stack.
-- The demo was re-tested successfully end-to-end: token generation, agent dispatch, room join, audio subscription, and appointment booking all worked.
-- Maya now runs on `gemini-3.1-flash-live-preview`.
-- Maya's initial Gemini 3.1 voice baseline was `Vindemiatrix`, chosen as a gentler receptionist option than `Puck`.
-- No demo behavior changes are pending in this pass; the next pass is voice polish only.
-
-### Voice Refinement Candidates
+## Voice Refinement Candidates
 
 Google's Gemini docs say Live native-audio models can use the same prebuilt voice set as Gemini TTS. The current live choice is `Sulafat`. These are the strongest receptionist-friendly options to keep testing:
 
@@ -78,41 +51,58 @@ A user opens a browser, clicks **Start Call**, and speaks naturally. The AI rece
 2. **Answer dental FAQs** (hours, services offered)
 3. **Collect patient details** — name and preferred appointment time
 4. **Book an appointment** via a tool call that writes to `appointments.json`
-5. **Confirm** the booking verbally
+5. **Confirm** the booking verbally, while the page shows a live transcript and an "Appointment Booked" card
 
 ---
 
 ## Architecture
 
-```
-Browser (HTML/JS)
-    │  WebSocket (LiveKit Client SDK)
-    ▼
-LiveKit Cloud (wss://your-project.livekit.cloud)
-    │  Audio tracks
-    ▼
-Python Agent (agent.py)  ◄──► Google Gemini Realtime API
-    │
-    └── writes appointments.json
+```mermaid
+flowchart TD
+    subgraph Client["User's browser"]
+        B["Web UI<br/>HTML / JS + LiveKit Client SDK<br/>mic in, voice out, visualizer + transcript"]
+    end
 
-token_server.py  ◄── GET /api/token ── Browser
-    │
-    └── issues LiveKit JWT + dispatches agent
-    └── serves frontend/ static files on :8080
+    subgraph Vercel["Vercel: hosts the UI and token function"]
+        T["/api/token<br/>serverless function"]
+    end
+
+    subgraph LK["LiveKit Cloud"]
+        R["Real-time room (WebRTC)"]
+        A["Voice agent worker<br/>agent.py in a Docker container<br/>persona prompt + tools"]
+    end
+
+    G["Google Gemini Live<br/>native-audio model"]
+    D[("appointments.json<br/>temporary demo storage")]
+
+    B <-->|"1. request token / receive signed JWT"| T
+    T -->|"2. dispatch agent to room"| R
+    B <-->|"3. join room, stream audio"| R
+    R <-->|"4. audio tracks"| A
+    A <-->|"5. realtime speech in / out"| G
+    A -->|"6. book_appointment tool call"| D
 ```
+
+> **Note on step 2:** the token function no longer makes a separate dispatch call. It embeds the agent dispatch inside the signed token (with a unique room per call), so LiveKit sends Maya the moment the caller joins. The token also expires after 10 minutes, and calls are capped at 10 minutes.
 
 ### Components
 
 | File | Purpose |
 |---|---|
-| `agent.py` | LiveKit Agent worker — runs Maya, handles audio + tools |
-| `token_server.py` | HTTP server: serves the demo UI, generates JWT tokens, dispatches agent |
-| `frontend/index.html` | Browser UI — connects to LiveKit room, shows visualizer & transcript |
+| `Development workflow` | Claude Sonnet 4.6 as the orchestrating model |
+| `agent.py` | LiveKit Agent worker — runs Maya, handles audio + tools, enforces the 10-minute call cap, sends the booking card to the page |
+| `token_server.py` | Local HTTP server: serves the demo UI, generates JWT tokens (agent dispatch embedded in the token), rate limit + origin check |
+| `api/token.mjs` + `lib/guards.mjs` | Vercel serverless token endpoint and its shared rate-limit / origin-check helpers |
+| `frontend/index.html` | Browser UI markup |
+| `frontend/app.js` | Browser logic — connects to the LiveKit room, shows visualizer, live transcript and booking card |
+| `frontend/vendor/` | Self-hosted, pinned LiveKit browser SDK |
 | `frontend/style.css` | Dark-mode CSS for the demo UI |
 | `appointments.json` | Auto-created — stores booked appointments (in-memory equivalent) |
 | `.env.local` | API keys (not committed to git) |
 | `.env.example` | Safe template for local environment variables |
 | `pyproject.toml` | Python dependencies managed by `uv` |
+| `tests/` | Node and Python tests (`npm test`, `python -m unittest discover -s tests`) |
+| `docs/` | All project documentation, changelog and roadmap (start at `docs/README.md`) |
 
 ---
 
@@ -123,8 +113,8 @@ token_server.py  ◄── GET /api/token ── Browser
 | Agent framework | `livekit-agents >= 1.5.1` |
 | LLM / Voice | Google Gemini 3.1 Flash Live Preview (native audio) via `livekit-plugins-google` |
 | Voice transport | LiveKit Cloud |
-| Token server | Python `http.server` stdlib (no FastAPI needed) |
-| Frontend | Vanilla HTML + CSS + JS + LiveKit Client SDK (CDN) |
+| Token server | Python `http.server` stdlib locally (no FastAPI needed); Vercel serverless function in production |
+| Frontend | Vanilla HTML + CSS + JS + LiveKit Client SDK (self-hosted, pinned) |
 | Env management | `python-dotenv`, `uv` |
 
 ---
@@ -168,12 +158,15 @@ Define the tools directly on the agent class and LiveKit will register them auto
 
 ### Token Server Threading Fix
 
-The token server uses Python's stdlib `HTTPServer` (synchronous). Agent dispatch requires `asyncio`, creating a conflict. The fix: run `asyncio.run()` in a **dedicated background thread** so each token request gets its own isolated event loop:
+The token server uses Python's stdlib `HTTPServer` (synchronous), and agent dispatch originally needed `asyncio`, which was solved with a background thread. That extra API call (and the duplicate dispatches it could cause) has since been removed: the dispatch is now **embedded in the signed token**, so LiveKit sends Maya automatically when the caller joins, with no extra round trip:
 
 ```python
-t = threading.Thread(target=dispatch_agent_sync, args=(ROOM_NAME,), daemon=True)
-t.start()
+AccessToken(...).with_room_config(
+    RoomConfiguration(agents=[RoomAgentDispatch(agent_name="dental-receptionist")])
+)
 ```
+
+Each call also gets its own unique room, so callers never share a room or hear a stale agent.
 
 ---
 
@@ -185,7 +178,11 @@ t.start()
 | `AttributeError: llm has no attribute 'ai_callable'` | Decorator was renamed | Use `@llm.function_tool` |
 | Agent session not starting | Wrong API: `agent.start(room, participant)` | Use `AgentSession().start(agent=..., room=...)` |
 | `agent.say()` not working | Method lives on session, not agent | Use `self.session.say()` in `on_enter()` |
-| `asyncio.run()` conflict in HTTP handler | Sync handler can't call `asyncio.run()` if loop already exists | Dispatch in a background `threading.Thread` |
+| `asyncio.run()` conflict in HTTP handler | Sync handler can't call `asyncio.run()` if loop already exists | Dispatch in a background `threading.Thread` (later replaced by dispatch embedded in the token) |
+| Two Maya voices on one call | All callers shared one room and every token request added another agent dispatch | Unique room per call + dispatch embedded in the token |
+| Transcript panel and booking card never appeared | The page listened for messages the agent never sent | Use LiveKit's built-in transcription streams; agent now sends a booking event |
+| Slow call start | Mic permission, token fetch and agent dispatch ran one after another | Mic opens in parallel with the token fetch; dispatch moved into the token |
+| Docker / Python version mismatch | Dockerfile used Python 3.13 while the project requires `<3.13` | Dockerfile now uses Python 3.12 |
 
 ---
 
@@ -231,6 +228,8 @@ What was verified in this baseline:
 - the public `/api/token` endpoint returns `200` with a valid token
 - the LiveKit Cloud worker is deployed and running
 
+Changes since this baseline (faster connection, duplicate-voice fix, transcripts, guardrails, test suite, docs and code reorganization) are documented in `docs/04-changelog/`. Frontend and token changes go live with Vercel; changes to `agent.py` need a LiveKit Cloud worker redeploy.
+
 How to think about future changes from this baseline:
 
 - **UI-only or Vercel token changes**: compare against the public Vercel deployment and redeploy Vercel if needed
@@ -258,13 +257,15 @@ How to think about future changes from this baseline:
 The repo now supports two serving modes:
 
 - **Local development**: `token_server.py` serves `frontend/` and issues `/api/token` locally on `http://localhost:8080`
-- **Vercel public demo**: `api/token.mjs` handles `/api/token` as a Vercel Function, while `vercel.json` rewrites `/` and `/style.css` to the static files in `frontend/`
+- **Vercel public demo**: `api/token.mjs` handles `/api/token` as a Vercel Function, while `vercel.json` rewrites `/`, `/style.css`, `/app.js` and `/vendor/livekit-client.umd.js` to the static files in `frontend/`
 
 Required Vercel environment variables:
 
 - `LIVEKIT_URL`
 - `LIVEKIT_API_KEY`
 - `LIVEKIT_API_SECRET`
+
+Optional guardrail settings: `ALLOWED_ORIGINS`, `RATE_LIMIT_PER_MINUTE` (default 10), `TOKEN_TTL_SECONDS` (default 600).
 
 Because the voice worker now runs on LiveKit Cloud, the Vercel frontend/token deployment does **not** need `GOOGLE_API_KEY`.
 
@@ -304,6 +305,8 @@ LIVEKIT_API_KEY=your_api_key
 LIVEKIT_API_SECRET=your_api_secret
 GOOGLE_API_KEY=your_google_api_key
 ```
+
+Optional settings (defaults shown in `.env.example`): `MAX_CALL_SECONDS` (600), `MODEL_NAME`, `FALLBACK_MODEL`, `ALLOWED_ORIGINS`, `RATE_LIMIT_PER_MINUTE`, `TOKEN_TTL_SECONDS`.
 
 ### 3. Run (two terminals)
 
@@ -381,24 +384,26 @@ This only affects the local test flow until the worker is redeployed to LiveKit 
 
 ```
 1. Browser clicks "Start Call"
-2. Browser fetches GET /api/token
-3. token_server.py:
-   a. Issues a signed LiveKit JWT for identity "patient-xxxxxx"
-   b. Fires dispatch_agent_sync() in a background thread
-      → calls LiveKit API: AgentDispatchService.create_dispatch()
-4. Browser connects to LiveKit room using the JWT
-5. LiveKit routes the dispatch to the agent.py worker
+2. Browser fetches GET /api/token (and opens the microphone in parallel)
+3. token_server.py (local) or api/token.mjs (Vercel):
+   a. Checks rate limit and origin
+   b. Issues a signed 10-minute LiveKit JWT for identity "patient-xxxxxx"
+      with a unique room (reception-xxxxxx) and the Maya dispatch embedded
+4. Browser connects to its LiveKit room using the JWT
+5. LiveKit sends the dispatch to the agent.py worker as the caller joins
 6. agent.py:
    a. ctx.connect() — joins the room
-   b. wait_for_participant() — waits for the browser user
-   c. Creates DentalReceptionist + AgentSession
-   d. session.start() — begins the Gemini Realtime session
-   e. on_enter() fires → Maya greets the caller
+   b. Creates DentalReceptionist + AgentSession
+   c. session.start() — begins the Gemini Realtime session
+   d. wait_for_participant() — confirms the browser user is present
+   e. generate_reply() → Maya greets the caller
+   f. Starts a timer that ends the call after MAX_CALL_SECONDS (10 minutes)
 7. Audio streams bidirectionally via LiveKit WebRTC
 8. If Maya calls book_appointment():
    a. `DentalReceptionist.book_appointment()` runs
    b. Appointment saved to appointments.json
-   c. Returns confirmation string → Maya speaks it aloud
+   c. Booking event sent to the browser → "Appointment Booked" card
+   d. Returns confirmation string → Maya speaks it aloud
 ```
 
 ---
@@ -426,8 +431,8 @@ Auto-created on first booking. Example content:
 | Change voice | `VOICE_NAME` in `agent.py` — current live voice is `Sulafat` |
 | Add more tools | Add methods directly to `DentalReceptionist` with `@llm.function_tool` |
 | Use a real database | Replace `appointments.json` logic in `book_appointment()` |
-| Add n8n webhook on booking | POST to `N8N_WEBHOOK_URL` env var inside `book_appointment()` |
-| Send to production | Add auth, rate limiting, HTTPS to `token_server.py` |
+| Send bookings to a CRM or Google Sheet | Call it from `book_appointment()`; options and security notes in `docs/05-roadmap/crm-integration-ideas.md` (the earlier n8n plan is retired) |
+| Send to production | Rate limiting, origin check and a 10-minute call cap are included; add user auth and a durable database |
 
 ---
 
@@ -440,6 +445,9 @@ Auto-created on first booking. Example content:
 | `ImportError` on agent startup | Wrong livekit-agents version | Run `py -m uv sync` to reinstall |
 | No audio from Maya | Gemini API key invalid or quota exceeded | Check `GOOGLE_API_KEY` in `.env.local` |
 | `GOOGLE_API_KEY` not picked up | Agent uses env var directly | The `google.realtime.RealtimeModel` reads `GOOGLE_API_KEY` automatically |
+| Two Maya voices | A second worker with the same agent name is running (for example the cloud worker plus a local `agent.py dev`) | Stop the worker you are not testing |
+| "Too many attempts" message | Per-IP rate limit (HTTP 429) | Wait a minute, or raise `RATE_LIMIT_PER_MINUTE` |
+| Call ends after 10 minutes | Built-in cost cap | Change `MAX_CALL_SECONDS` |
 
 ---
 
@@ -451,12 +459,15 @@ Use this checklist before pushing or demoing:
 |---|---|---|
 | Missing `.env.local` values | `/api/token` should return a clear 500 misconfiguration error instead of silently failing | Covered |
 | Agent worker not running | Frontend connects to LiveKit but Maya never joins; operator should see the worker-side issue in logs | Covered operationally, but still a manual dependency |
-| Browser microphone permission denied | Caller cannot publish audio; browser should surface the permission block | Depends on browser permissions |
+| Browser microphone permission denied | Page shows "Microphone blocked — allow mic access and try again" | Covered |
 | Invalid or exhausted Google API key | Maya should fail to speak; check worker logs for model/auth errors | Covered operationally via logs |
 | Invalid LiveKit credentials | `/api/token` or agent dispatch fails fast with a server-side error | Covered |
 | Duplicate bookings | The demo accepts duplicates because `appointments.json` is append-only | Known demo limitation |
 | Corrupted `appointments.json` | Loader falls back to an empty list rather than crashing startup | Covered |
-| Network drop during call | LiveKit disconnect handler should reset the button state and status text | Covered |
+| Network drop during call | Page shows "reconnecting" / "reconnected", or resets to `Start Call` if the call ends | Covered |
+| Maya never joins | Page shows "Maya is taking too long" after 20 seconds | Covered |
+| Too many token requests | `/api/token` returns 429 and the page shows a wait message | Covered |
+| Very long call | Maya wraps up and the call ends at `MAX_CALL_SECONDS` | Covered (needs a worker redeploy on LiveKit Cloud) |
 | Repeated connect/disconnect clicks | UI should return to a stable `Start Call` state after disconnect | Covered in local demo flow |
 
 ---
@@ -466,18 +477,19 @@ Use this checklist before pushing or demoing:
 Current safeguards already in the code:
 
 - `token_server.py` validates that required LiveKit env vars exist before issuing tokens.
-- Agent dispatch failures are logged as warnings so the token request itself does not crash the frontend.
+- Token endpoints rate-limit per IP, reject unknown origins, issue short-lived tokens and hide internal error details from the browser.
 - `agent.py` handles missing or malformed `appointments.json` by falling back to an empty list.
-- Frontend connection failures update the status text instead of leaving the UI in a silent failure state.
+- Frontend connection failures update the status text instead of leaving the UI in a silent failure state (mic blocked, rate limited, Maya late, reconnecting).
 - Frontend disconnect handling removes stale audio elements and restores the idle button state.
 
 Known gaps to keep in mind:
 
-- There is no retry/backoff logic yet for dispatch or realtime model startup.
-- There is no user-facing toast or inline error panel for mic-denied, quota, or worker-offline failures.
+- There is no retry/backoff logic yet for realtime model startup; an optional `FALLBACK_MODEL` is retried once if the primary model fails to start.
+- Errors appear as status text only; there is no toast or inline error panel, and Gemini quota errors are visible only in worker logs.
 - `appointments.json` writes are single-file demo writes, not concurrent or durable production storage.
-- There is no automated CI test suite yet; current verification is mostly smoke-testing and manual browser validation.
+- A small local test suite exists (`npm test` and `python -m unittest discover -s tests`), but there is no CI pipeline yet and call audio is still verified manually.
+- The Vercel rate limiter is per serverless instance (best effort, not a global cap); set spending limits with Google and LiveKit as the real cost backstop.
 
 ---
 
-*Built with LiveKit Agents v1.5.1 · Google Gemini 3.1 Flash Live Preview · March 2026*
+*Built with Claude Sonnet 4.6 · LiveKit Agents v1.5.1 · Google Gemini 3.1 Flash Live Preview · March 2026 · Updated December 2026*
