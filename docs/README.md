@@ -9,7 +9,7 @@ Everything about the project lives in this folder. Start with the section that m
 | **2. Guides** | Deploy, configure limits, and run tests | [Deployment and guardrails](02-guides/deployment-and-guardrails.md) |
 | **2. Guides** | Understand how the code is organised and what each file does | [Project handbook](02-guides/project-handbook.md) |
 | **3. Operations** | See deploy history, baselines and recovery points | [Handoff log](03-operations/handoff-log.md) |
-| **4. Changelog** | See what changed in each improvement phase | [Phase 1: connection speed](04-changelog/phase-1-connection-speed.md), [Phase 2: fixes](04-changelog/phase-2-fixes.md), [Phase 3: guardrails](04-changelog/phase-3-guardrails-and-reliability.md) |
+| **4. Changelog** | See what changed in each improvement phase | [Phase 1: connection speed](04-changelog/phase-1-connection-speed.md), [Phase 2: fixes](04-changelog/phase-2-fixes.md), [Phase 3: guardrails](04-changelog/phase-3-guardrails-and-reliability.md), [Phase 4: demo experience](04-changelog/phase-4-demo-experience.md) |
 | **5. Roadmap** | Decide what to build next | [CRM / Google Sheets ideas](05-roadmap/crm-integration-ideas.md) |
 
 ## Quick facts

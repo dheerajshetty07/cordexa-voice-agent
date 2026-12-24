@@ -2,75 +2,132 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Cordexa Dental Clinic AI Voice Receptionist Demo — Book appointments using natural voice conversation.">
-    <title>Cordexa Dental Voice Demo</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="preload" href="vendor/livekit-client.umd.js" as="script">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Call Maya, the AI receptionist | Cordexa Dental demo</title>
+    <meta name="description" content="A live voice demo. Call Maya, an AI dental receptionist, from your browser. Ask a question or book a visit by talking.">
+    <meta name="theme-color" content="#c8def6">
+    <meta property="og:title" content="Call Maya, the AI receptionist">
+    <meta property="og:description" content="Ask a question or book a visit by talking, right in your browser.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314284f'/%3E%3Cpath d='M10 7c-3 0-4.5 2.5-4 6 .4 3 1.6 4.5 2.2 8 .4 2.5 1 4 2.3 4 2 0 1.5-6 5.5-6s3.5 6 5.5 6c1.3 0 1.9-1.5 2.3-4 .6-3.5 1.8-5 2.2-8 .5-3.5-1-6-4-6-2.5 0-3.5 1.3-6 1.3S12.5 7 10 7z' fill='%23fff'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600&family=Gabarito:wght@600&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <div class="app">
-        <!-- Header -->
-        <header class="header">
-            <div class="logo">
-                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <rect width="32" height="32" rx="8" fill="#93c5fd"/>
-                    <path d="M16 6C12.5 6 10 8.5 10 11.5C10 14 11 16 12 18C13 20 14 22 14 25C14 25.5 14.5 26 15 26H17C17.5 26 18 25.5 18 25C18 22 19 20 20 18C21 16 22 14 22 11.5C22 8.5 19.5 6 16 6Z" fill="white" opacity="0.9"/>
-                </svg>
-                <span>Cordexa Dental</span>
-            </div>
-            <span class="badge">Voice Demo</span>
-        </header>
+<body data-phase="idle">
+    <header class="site-header">
+        <span class="logo">
+            <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5C6 5 4 8 4.6 12c.5 3.5 2 5.5 2.6 9.5.5 3.2 1.2 5.5 3 5.5 2.6 0 1.8-7.5 5.8-7.5s3.2 7.5 5.8 7.5c1.8 0 2.5-2.3 3-5.5.6-4 2.1-6 2.6-9.5C28 8 26 5 22 5c-2.7 0-3.5 1.4-6 1.4S12.7 5 10 5z" fill="currentColor"/></svg>
+            Cordexa Dental
+        </span>
+        <span class="demo-note">Voice AI demo. The clinic is made up.</span>
+    </header>
 
-        <!-- Main Card -->
-        <main class="main-card">
-            <h1>AI Voice Receptionist</h1>
-            <p class="subtitle">Click the button below and speak naturally. Maya, our AI receptionist, can help you with clinic info and appointment booking.</p>
+    <main>
+        <div class="desk">
+            <section class="stage" aria-label="Call Maya">
+                <div id="intro">
+                    <h1>Call Maya. She’s the AI receptionist who always picks up.</h1>
+                    <p class="lede">Ask a question or book a visit out loud, just like a phone call. It all happens in this page.</p>
+                </div>
 
-            <!-- Voice Visualizer -->
-            <div class="visualizer-container" id="visualizer-container">
-                <canvas id="visualizer" width="400" height="120"></canvas>
-                <div class="status-text" id="status-text">Ready to connect</div>
-            </div>
+                <div class="notice" id="notice" role="alert" hidden>
+                    <strong id="notice-title"></strong>
+                    <p id="notice-text"></p>
+                    <button type="button" class="btn btn-quiet" id="no-mic-btn" hidden>Continue without a microphone</button>
+                </div>
 
-            <!-- Call Button -->
-            <button class="call-btn" id="call-btn" onclick="toggleCall()">
-                <svg id="call-icon-start" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/>
-                </svg>
-                <svg id="call-icon-stop" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none">
-                    <line x1="18" y1="6" x2="6" y2="18"/>
-                    <line x1="6" y1="6" x2="18" y2="18"/>
-                </svg>
-                <span id="call-btn-text">Start Call</span>
-            </button>
+                <div class="call" id="call-panel" hidden>
+                    <div class="call-top">
+                        <canvas id="meter" aria-hidden="true"></canvas>
+                        <div>
+                            <p class="status" id="status" role="status"></p>
+                            <p class="hint" id="hint"></p>
+                        </div>
+                        <span class="timer" id="timer" aria-label="Call length" hidden>0:00</span>
+                    </div>
+                    <div class="transcript" id="transcript" role="log" aria-live="off" aria-label="Conversation" tabindex="0" hidden></div>
+                    <form class="type-row" id="type-form" hidden>
+                        <label class="sr-only" for="type-input">Type a message to Maya</label>
+                        <input id="type-input" type="text" maxlength="300" autocomplete="off" placeholder="Or type to Maya">
+                        <button type="submit" class="btn btn-quiet">Send</button>
+                    </form>
+                </div>
 
-            <!-- Transcript -->
-            <div class="transcript-section" id="transcript-section" style="display:none">
-                <h2>Conversation</h2>
-                <div class="transcript" id="transcript"></div>
-            </div>
+                <div class="controls">
+                    <button type="button" class="btn btn-call" id="call-btn">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 013 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+                        <span id="call-btn-text">Call Maya</span>
+                    </button>
+                    <button type="button" class="btn btn-quiet" id="mute-btn" aria-pressed="false" hidden>Mute</button>
+                    <button type="button" class="btn btn-quiet" id="audio-btn" hidden>Turn on Maya’s sound</button>
+                </div>
+                <p class="fine-print" id="fine-print">No sign-up. Calls last up to 10 minutes. Please use a made-up name and skip real health details.</p>
 
-            <!-- Booking Confirmation -->
-            <div class="booking-confirmation" id="booking-confirmation" style="display:none">
-                <div class="booking-icon">✓</div>
-                <h3>Appointment Booked!</h3>
-                <div class="booking-details" id="booking-details"></div>
-            </div>
-        </main>
+                <div class="prompts">
+                    <h2 id="prompts-title">Not sure what to say? Tap a question and Maya will answer it.</h2>
+                    <div id="prompts">
+                        <ul>
+                            <li><button type="button">What are your hours on Saturday?</button></li>
+                            <li><button type="button">Do you take Delta Dental?</button></li>
+                            <li><button type="button">What should I bring to my first visit?</button></li>
+                            <li><button type="button">Can I book a cleaning for Tuesday afternoon?</button></li>
+                        </ul>
+                        <h2>Then change language halfway through. Maya switches with you.</h2>
+                        <ul>
+                            <li><button type="button" lang="es">¿Cuánto dura una primera visita?</button></li>
+                            <li><button type="button" lang="fr">Êtes-vous ouverts le samedi ?</button></li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
 
-        <!-- Footer -->
-        <footer class="footer">
-            <p>Demo only — not a real dental clinic. Powered by LiveKit + Google Gemini.</p>
-        </footer>
-    </div>
+            <aside class="card-area" aria-label="Your appointment card">
+                <div class="card" id="card">
+                    <p class="card-clinic">Cordexa Dental</p>
+                    <p class="card-lead">Your next visit</p>
+                    <dl>
+                        <div class="line"><dt>Name</dt><dd id="card-name"></dd></div>
+                        <div class="days" aria-hidden="true" id="card-days">
+                            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                        </div>
+                        <div class="line"><dt>When</dt><dd id="card-time"></dd></div>
+                        <div class="line"><dt>Reference</dt><dd id="card-ref"></dd></div>
+                    </dl>
+                    <p class="card-foot">742 Evergreen Terrace, Suite 200<br>Springfield, IL 62704</p>
+                </div>
+                <p class="card-caption" id="card-caption" role="status">Blank for now. Book a visit and Maya fills it in while you talk.</p>
+            </aside>
+        </div>
+
+        <section class="how">
+            <h2>How a call goes</h2>
+            <ol>
+                <li><h3>Allow your microphone</h3><p>Your browser asks the first time. No microphone? You can tap questions or type, and Maya still answers out loud.</p></li>
+                <li><h3>Let Maya say hello</h3><p>She speaks first. Then talk normally, and interrupt if you like. Try switching to Spanish, French or your own language mid-call.</p></li>
+                <li><h3>Book a visit</h3><p>Give a made-up name and a day that suits you. The card fills in when it’s booked.</p></li>
+            </ol>
+        </section>
+
+        <section class="facts">
+            <h2>What Maya knows</h2>
+            <p>Ask about any of this and check her answers against it.</p>
+            <dl>
+                <div><dt>Hours</dt><dd>Monday to Friday 8 AM to 6 PM. Saturday 9 AM to 2 PM. Closed Sunday.</dd></div>
+                <div><dt>Treatments</dt><dd>Checkups and cleanings, whitening, fillings and crowns, root canals, orthodontics and Invisalign, children’s dentistry, emergencies, implants.</dd></div>
+                <div><dt>Insurance</dt><dd>Delta Dental, Cigna, Aetna, MetLife, Guardian and most major plans. 15% off if you pay yourself.</dd></div>
+                <div><dt>First visit</dt><dd>Arrive 15 minutes early with photo ID and your insurance card. Allow about 60 minutes.</dd></div>
+            </dl>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <p>This is a demo, not a real dental practice, and no real appointment is made. During a call, your voice and messages are processed by LiveKit and Google Gemini.</p>
+    </footer>
 
     <!-- LiveKit Client SDK (self-hosted, pinned to 2.15.4) -->
-    <script src="vendor/livekit-client.umd.js"></script>
-
-    <script src="app.js"></script>
+    <script src="vendor/livekit-client.umd.js" defer></script>
+    <script src="helpers.js" defer></script>
+    <script src="app.js" defer></script>
 </body>
 </html>

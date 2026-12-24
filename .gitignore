@@ -14,6 +14,9 @@ node_modules/
 lk-auth.*
 
 appointments.json
+appointments.corrupt-*.json
+appointments.tmp
+appointments.lock
 
 .Rhistory
 
