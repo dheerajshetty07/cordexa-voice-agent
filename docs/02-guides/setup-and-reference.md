@@ -48,7 +48,7 @@ A local demo of a browser-based, voice-first AI receptionist for a dental clinic
 
 ### 2026-03-28 14:37:40 -04:00
 
--   Updated the UI accent color to a lighter pastel blue for the logo tile, `AI Voice Receptionist` heading, and idle `Start Call` button.
+-   Updated the UI accent color to a lighter pastel blue for the logo tile, `AI Voice Receptionist` heading, and idle `Call Maya` button.
 -   Maya's active voice is now `Sulafat`, which is warmer and more natural than the earlier baseline.
 -   Added GitHub safety guardrails: a new `.gitignore`, a checked-in `.env.example`, and a sanitized `.env.txt` reference file.
 -   Completed a release-readiness audit for GitHub and future Vercel deployment without changing the current app architecture.
@@ -83,7 +83,7 @@ Google's Gemini docs say Live native-audio models can use the same prebuilt voic
 
 ### Overview
 
-A user opens a browser, clicks **Start Call**, and speaks naturally. The AI receptionist "Maya" responds in real-time voice using Google's Gemini Live model. Maya can:
+A user opens a browser, clicks **Call Maya**, and speaks naturally. The AI receptionist "Maya" responds in real-time voice using Google's Gemini Live model. Maya can:
 
 1.  **Greet the caller** warmly and introduce herself
 2.  **Answer dental FAQs** (hours, services offered)
@@ -177,7 +177,7 @@ class DentalReceptionist(Agent):
         )
 
     @llm.function_tool
-    async def book_appointment(self, patient_name: str, appointment_time: str) -> str:
+    async def book_appointment(self, patient_name: str, date: str, time: str) -> str:
         ...
 
 session = AgentSession()
@@ -193,7 +193,7 @@ Tool registration uses `@llm.function_tool` (NOT `@llm.ai_callable` which doesn'
 ``` python
 class DentalReceptionist(Agent):
     @llm.function_tool(description="Book a dental appointment")
-    async def book_appointment(self, patient_name: str, appointment_time: str) -> str:
+    async def book_appointment(self, patient_name: str, date: str, time: str) -> str:
         ...
 ```
 
@@ -358,7 +358,7 @@ py -m uv run agent.py dev
 
 ### 4. Open the demo
 
-Navigate to [**http://localhost:8080**](http://localhost:8080){.uri}, click **Start Call**, and speak to Maya.
+Navigate to [**http://localhost:8080**](http://localhost:8080){.uri}, click **Call Maya**, and speak to Maya.
 
 ------------------------------------------------------------------------
 
@@ -419,7 +419,7 @@ This only affects the local test flow until the worker is redeployed to LiveKit 
 ## How the Call Flow Works
 
 ```         
-1. Browser clicks "Start Call"
+1. Browser clicks "Call Maya"
 2. Browser fetches GET /api/token
 3. token_server.py:
    a. Issues a signed LiveKit JWT for identity "patient-xxxxxx"
@@ -475,7 +475,7 @@ Auto-created on first booking. Example content:
 | Symptom | Likely Cause | Solution |
 |----|----|----|
 | `401 Unauthorized` from LiveKit | JWT missing `room_create=True` | Already fixed — token_server grants `room_create` |
-| Agent doesn't join after clicking Start Call | Agent worker not running | Run `py -m uv run agent.py dev` in a separate terminal |
+| Agent doesn't join after clicking Call Maya | Agent worker not running | Run `py -m uv run agent.py dev` in a separate terminal |
 | `ImportError` on agent startup | Wrong livekit-agents version | Run `py -m uv sync` to reinstall |
 | No audio from Maya | Gemini API key invalid or quota exceeded | Check `GOOGLE_API_KEY` in `.env.local` |
 | `GOOGLE_API_KEY` not picked up | Agent uses env var directly | The `google.realtime.RealtimeModel` reads `GOOGLE_API_KEY` automatically |
@@ -493,10 +493,10 @@ Use this checklist before pushing or demoing:
 | Browser microphone permission denied | Caller cannot publish audio; browser should surface the permission block | Depends on browser permissions |
 | Invalid or exhausted Google API key | Maya should fail to speak; check worker logs for model/auth errors | Covered operationally via logs |
 | Invalid LiveKit credentials | `/api/token` or agent dispatch fails fast with a server-side error | Covered |
-| Duplicate bookings | The demo accepts duplicates because `appointments.json` is append-only | Known demo limitation |
+| Duplicate bookings | Maya refuses a time within an hour of another booking and offers free ones | Covered per worker (storage is a local file) |
 | Corrupted `appointments.json` | Loader falls back to an empty list rather than crashing startup | Covered |
 | Network drop during call | LiveKit disconnect handler should reset the button state and status text | Covered |
-| Repeated connect/disconnect clicks | UI should return to a stable `Start Call` state after disconnect | Covered in local demo flow |
+| Repeated connect/disconnect clicks | UI should return to a stable `Call Maya` state after disconnect | Covered in local demo flow |
 
 ------------------------------------------------------------------------
 

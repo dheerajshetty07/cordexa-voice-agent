@@ -48,11 +48,11 @@ class BookingTool(unittest.TestCase):
                 return None
 
             agent._publish_booking_event = fake_publish
-            result = asyncio.run(book(patient_name="  ", appointment_time="Tue 2 PM"))
+            result = asyncio.run(book(patient_name="  ", date="2099-01-06", time="14:00"))
             self.assertIn("still need", result)
             self.assertEqual(agent._load_appointments(), [])
 
-            result = asyncio.run(book(patient_name="Jane Doe", appointment_time="Tue 2 PM"))
+            result = asyncio.run(book(patient_name="Jane Doe", date="2099-01-06", time="14:00"))
             self.assertIn("confirmed", result)
             self.assertEqual(agent._load_appointments()[0]["name"], "Jane Doe")
 

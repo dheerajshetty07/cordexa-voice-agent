@@ -34,7 +34,7 @@ In the current demo, Maya can:
 Here is the process in everyday language:
 
 1. A patient opens the demo webpage.
-2. The patient clicks **Start Call**.
+2. The patient clicks **Call Maya**.
 3. The browser asks for microphone permission.
 4. The demo securely connects the patient to Maya, the AI receptionist.
 5. The patient speaks naturally, for example:
@@ -74,7 +74,7 @@ This kind of experience could help a clinic:
 Example conversation:
 
 - Patient: "What time are you open?"
-- Maya: "We’re open Monday through Friday from 9 AM to 6 PM."
+- Maya: "We’re open Monday through Friday from 8 AM to 6 PM."
 - Patient: "I want to book an appointment."
 - Maya: "Of course. May I have your full name and your preferred appointment time?"
 - Patient: "My name is Sarah Patel. Tuesday at 2 PM would be great."

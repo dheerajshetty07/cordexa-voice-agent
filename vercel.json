@@ -14,6 +14,10 @@
       "destination": "/frontend/app.js"
     },
     {
+      "source": "/helpers.js",
+      "destination": "/frontend/helpers.js"
+    },
+    {
       "source": "/vendor/livekit-client.umd.js",
       "destination": "/frontend/vendor/livekit-client.umd.js"
     }

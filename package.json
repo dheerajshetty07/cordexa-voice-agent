@@ -2,7 +2,7 @@
   "name": "cordexa-voice-agent",
   "private": true,
   "scripts": {
-    "test": "node --test tests/token.test.mjs"
+    "test": "node --test tests/token.test.mjs tests/frontend.test.mjs"
   },
   "dependencies": {
     "livekit-server-sdk": "2.15.0"

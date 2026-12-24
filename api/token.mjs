@@ -73,6 +73,7 @@ export default {
       const livekitApiKey = getRequiredEnv('LIVEKIT_API_KEY');
       const livekitApiSecret = getRequiredEnv('LIVEKIT_API_SECRET');
 
+      const questionFirst = new URL(request.url, 'http://localhost').searchParams.get('start') === 'question';
       const suffix = randomBytes(4).toString('hex');
       const identity = `patient-${suffix}`;
       // Unique room per call: callers never share a room or hear stale agents.
@@ -82,6 +83,8 @@ export default {
         identity,
         name: 'Caller',
         ttl: TOKEN_TTL_SECONDS,
+        // The visitor tapped a question: Maya answers it instead of greeting first.
+        ...(questionFirst && { attributes: { 'call.question_first': 'true' } }),
       });
       accessToken.addGrant({
         roomJoin: true,

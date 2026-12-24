@@ -3,7 +3,7 @@ token_server.py — Cordexa Dental Token & Static File Server
 
 Provides:
   - GET /          -> Serves frontend/index.html (and other static files)
-  - GET /api/token -> Issues a LiveKit JWT and dispatches the agent to the room
+  - GET /api/token -> Issues a LiveKit JWT with the agent dispatch embedded
 
 Usage:
     python token_server.py
@@ -17,12 +17,10 @@ import json
 import logging
 import time
 import os
-import random
-import string
+import secrets
 import threading
-import asyncio
 from datetime import timedelta
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -30,21 +28,26 @@ from dotenv import load_dotenv
 from livekit.api import (
     AccessToken,
     VideoGrants,
-    LiveKitAPI,
-    CreateAgentDispatchRequest,
     RoomConfiguration,
     RoomAgentDispatch,
 )
 
 # ─── Environment ──────────────────────────────────────────────────────────────
-load_dotenv(".env.local")
+load_dotenv(Path(__file__).with_name(".env.local"))
+FRONTEND_DIR = Path(__file__).parent / "frontend"
 
 LIVEKIT_API_KEY    = os.getenv("LIVEKIT_API_KEY", "").strip()
 LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "").strip()
 LIVEKIT_URL        = os.getenv("LIVEKIT_URL", "").strip()
 
 ROOM_NAME  = "reception-room"
-AGENT_NAME = "dental-receptionist"
+# Matches `agent.py dev`. Set AGENT_NAME=dental-receptionist to test this page
+# against the deployed cloud worker instead.
+DEFAULT_AGENT_NAME = "dental-receptionist-local"
+AGENT_NAME = os.getenv("AGENT_NAME", "").strip() or DEFAULT_AGENT_NAME
+
+# Local only by default, so others on the network cannot start calls on your keys.
+HOST = os.getenv("HOST", "127.0.0.1").strip()
 
 # ─── Guardrails (override via .env.local) ─────────────────────────────────────
 ALLOWED_ORIGINS = [
@@ -86,37 +89,6 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message
 logger = logging.getLogger("token-server")
 
 
-# ─── Agent dispatcher (runs in its own event loop on a background thread) ─────
-
-def dispatch_agent_sync(room_name: str) -> None:
-    """
-    Dispatches the dental-receptionist worker to the given room.
-    Runs in a dedicated thread so it doesn't block the HTTP handler
-    and doesn't conflict with any existing event loop.
-    """
-    async def _dispatch():
-        try:
-            async with LiveKitAPI(
-                url=LIVEKIT_URL,
-                api_key=LIVEKIT_API_KEY,
-                api_secret=LIVEKIT_API_SECRET,
-            ) as lkapi:
-                logger.info(f"Dispatching agent '{AGENT_NAME}' → room '{room_name}'")
-                await lkapi.agent_dispatch.create_dispatch(
-                    CreateAgentDispatchRequest(
-                        room=room_name,
-                        agent_name=AGENT_NAME,
-                    )
-                )
-                logger.info("Agent dispatch successful")
-        except Exception as exc:
-            # Non-fatal: in dev mode with auto-dispatch configured the agent
-            # may already be handling the room. Log the warning and continue.
-            logger.warning(f"Explicit dispatch skipped/failed: {exc}")
-
-    asyncio.run(_dispatch())
-
-
 # ─── HTTP Handler ─────────────────────────────────────────────────────────────
 
 class TokenHandler(BaseHTTPRequestHandler):
@@ -124,74 +96,70 @@ class TokenHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         logger.debug(fmt % args)
 
-    def _ok(self, content_type: str = "text/html"):
-        self.send_response(200)
+    def _send(self, status: int, content_type: str, body: bytes, extra: dict | None = None):
+        self.send_response(status)
         self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache")
+        for name, value in (extra or {}).items():
+            self.send_header(name, value)
         self.end_headers()
-
-    def _json(self, data: dict):
-        body = json.dumps(data).encode("utf-8")
-        self._ok("application/json")
         self.wfile.write(body)
+
+    def _json(self, data: dict, status: int = 200, extra: dict | None = None):
+        self._send(status, "application/json", json.dumps(data).encode("utf-8"), extra)
 
     def do_GET(self):
         parsed = urlparse(self.path)
 
         if parsed.path == "/api/token":
-            self._handle_token()
+            self._handle_token(question_first=parsed.query == "start=question")
             return
 
         # ── Static files ──────────────────────────────────────────────────────
-        root = Path(__file__).parent / "frontend"
+        root = FRONTEND_DIR
         rel  = parsed.path.lstrip("/") or "index.html"
         target = (root / rel).resolve()
 
         # Basic path traversal guard
-        if not str(target).startswith(str(root.resolve())):
+        if not target.is_relative_to(root.resolve()):
             self.send_error(403, "Forbidden")
             return
 
         if target.is_file():
             ctype = {
-                ".html": "text/html",
+                ".html": "text/html; charset=utf-8",
                 ".css":  "text/css",
                 ".js":   "application/javascript",
                 ".ico":  "image/x-icon",
                 ".png":  "image/png",
             }.get(target.suffix, "application/octet-stream")
-            self._ok(ctype)
-            self.wfile.write(target.read_bytes())
+            self._send(200, ctype, target.read_bytes())
         else:
             self.send_error(404, "Not Found")
 
-    def _handle_token(self):
+    def _handle_token(self, question_first: bool = False):
         if not is_origin_allowed(self.headers.get("Origin"), self.headers.get("Host")):
-            self.send_error(403, "Origin not allowed")
+            self._json({"error": "Origin not allowed"}, 403)
             return
 
         if is_rate_limited(self.client_address[0]):
-            self.send_response(429)
-            self.send_header("Retry-After", "60")
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(
-                json.dumps({"error": "Too many requests. Please wait a minute."}).encode()
+            self._json(
+                {"error": "Too many requests. Please wait a minute."}, 429, {"Retry-After": "60"}
             )
             return
 
         if not LIVEKIT_API_KEY or not LIVEKIT_API_SECRET or not LIVEKIT_URL:
             logger.error("LiveKit credentials missing from .env.local")
-            self.send_error(500, "Server misconfiguration — check .env.local")
+            self._json({"error": "LiveKit keys are missing. Check .env.local."}, 500)
             return
 
-        identity = "patient-" + "".join(
-            random.choices(string.ascii_lowercase + string.digits, k=6)
-        )
+        suffix = secrets.token_hex(4)
+        identity = f"patient-{suffix}"
 
         try:
             # Unique room per call: callers never share a room or hear stale agents.
-            room_name = f"{ROOM_NAME}-{identity.split('-', 1)[1]}"
+            room_name = f"{ROOM_NAME}-{suffix}"
 
             # Build JWT. The agent dispatch is embedded in the token, so LiveKit
             # sends Maya the instant the caller joins (no extra API call, and
@@ -218,21 +186,28 @@ class TokenHandler(BaseHTTPRequestHandler):
                     )
                 )
             )
+            if question_first:  # Maya answers instead of greeting first
+                token = token.with_attributes({"call.question_first": "true"})
             jwt = token.to_jwt()
             logger.info(f"Token issued for identity: {identity} (room {room_name})")
 
             self._json({"token": jwt, "url": LIVEKIT_URL, "room": room_name})
 
-        except Exception as exc:
+        except Exception:
             logger.exception("Failed to generate token")
-            self.send_error(500, str(exc))
+            self._json({"error": "Failed to create token"}, 500)
 
 
 # ─── Server bootstrap ─────────────────────────────────────────────────────────
 
+def create_server(port: int = 8080) -> ThreadingHTTPServer:
+    # Threaded: browsers open spare connections, and one idle connection would
+    # otherwise block every other request.
+    return ThreadingHTTPServer((HOST, port), TokenHandler)
+
+
 def run(port: int = 8080) -> None:
-    addr = ("", port)   # "" = 0.0.0.0 so it's reachable over LAN too
-    httpd = HTTPServer(addr, TokenHandler)
+    httpd = create_server(port)
     logger.info(f"Token Server → http://localhost:{port}")
     logger.info(f"  LiveKit URL : {LIVEKIT_URL}")
     logger.info(f"  Room        : {ROOM_NAME}")

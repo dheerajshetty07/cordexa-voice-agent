@@ -7,7 +7,7 @@
 
 This project is a voice-based AI receptionist demo for a dental clinic.
 
-The AI receptionist is named **Maya**. A user opens a webpage, clicks **Start Call**, allows microphone access, and speaks naturally. Maya responds in real time, answers simple clinic questions, and can help with appointment booking.
+The AI receptionist is named **Maya**. A user opens a webpage, clicks **Call Maya**, allows microphone access, and speaks naturally. Maya responds in real time, answers simple clinic questions, and can help with appointment booking.
 
 This handbook is meant to help you understand the project in plain English:
 
@@ -64,7 +64,7 @@ Think of the project as having **4 working layers**:
 Here is the full flow in simple terms:
 
 1.  A patient opens the webpage.
-2.  The patient clicks **Start Call**.
+2.  The patient clicks **Call Maya**.
 3.  The site requests a secure token from `/api/token`.
 4.  That token allows the browser to join a LiveKit room.
 5.  Maya’s worker also joins that same room.

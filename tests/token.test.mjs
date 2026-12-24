@@ -50,3 +50,12 @@ test('rejects non-GET methods', async () => {
   const res = await handler.fetch(new Request('http://demo.test/api/token', { method: 'POST', headers: { host: 'demo.test' } }));
   assert.equal(res.status, 405);
 });
+
+test('marks calls that start with a tapped question', async () => {
+  const claims = async (path) => {
+    const res = await handler.fetch(new Request(`http://demo.test${path}`, { headers: { host: 'demo.test' } }));
+    return decode((await res.json()).token);
+  };
+  assert.deepEqual((await claims('/api/token?start=question')).attributes, { 'call.question_first': 'true' });
+  assert.equal((await claims('/api/token')).attributes?.['call.question_first'], undefined);
+});
